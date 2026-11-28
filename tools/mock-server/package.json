@@ -1,0 +1,16 @@
+{
+  "name": "jadeway-mock-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/server.mjs --bundle --platform=node --format=esm --external:debug --define:import.meta.env.DEV=true --outfile=dist/server.mjs",
+    "mock": "npm run build && node dist/server.mjs",
+    "test": "npm run build && node --test"
+  },
+  "dependencies": {
+    "msw": "^3.0.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
