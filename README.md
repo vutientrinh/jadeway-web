@@ -1,4 +1,4 @@
-# Payment Project: web frontend
+# Jadeway: web frontend
 
 Install with `npm install`, start with `npm run dev`, and open the URL Vite prints. The development proxy sends `/api` to `http://localhost:8081` after stripping the prefix. Sign in with any email and a password of at least six characters. Authentication is a local demo only.
 
@@ -7,7 +7,7 @@ In development the browser starts MSW by default and stores demo records in loca
 Run `npm run gen:api` after TASK-002 publishes `/v3/api-docs`. Set `OPENAPI_URL` to override the default URL. The checked-in types and proposed history, summary and outbox endpoints are provisional; regenerate and reconcile the client once the backend contract is available. Tests use MSW's Node server.
 
 Everything runs on a **mock API** (MSW) by default, so you need no backend to try it.
-The mobile shopper app lives in the sibling repo [`apps`](https://github.com/vutientrinh/apps).
+The mobile shopper app lives in [`apps/`](../apps/) of this repository.
 
 ## Quick start
 
@@ -37,7 +37,7 @@ The OTP code in the mock is always `123456`; the app shows it as a "Dev code" hi
   (override with `OPENAPI_URL`). Endpoints that the backend does not publish yet are typed by hand
   and marked provisional.
 - The same mock handlers (`src/mocks/**`) also run as an HTTP server for the mobile app:
-  `tools/mock-server` in the main project serves them on `:4010`.
+  [`tools/mock-server`](../tools/mock-server/) serves them on `:4010`.
 
 ## Stack
 
@@ -47,7 +47,7 @@ Testing Library.
 
 ## Design
 
-The look comes from the project brand plan (`docs/design/DESIGN.md` in the main project):
+The look comes from the project brand plan ([`docs/design/DESIGN.md`](../docs/design/DESIGN.md)):
 
 - **Colour:** Hạ Long jade as the primary colour, neutrals tinted toward it, and a lotus accent used
   only for sale prices. Light and dark themes, with contrast measured for both.
