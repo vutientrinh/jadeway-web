@@ -440,6 +440,9 @@ describe("seller routes", () => {
     expect(
       await screen.findByText("Your application is under review."),
     ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Seller account menu" }),
+    );
     expect(
       screen.getByRole("link", { name: "Seller onboarding" }),
     ).toBeInTheDocument();

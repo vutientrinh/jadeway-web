@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-table";
 import { useSearchParams } from "react-router-dom";
 import { Pager } from "./Pager";
+import { PopoverPanel } from "./PopoverPanel";
 import { EmptyState, ErrorState } from "./shared";
 import { TableSkeleton } from "./TableSkeleton";
 const NUMERIC_IDS = ["amount", "orderAmount", "unitPrice"];
@@ -108,26 +109,34 @@ export function DataTable<T>({
             className="rounded-md border border-border bg-background px-3 py-2"
           />
         )}
-        <details className="relative">
-          <summary className="cursor-pointer rounded-md border border-border px-3 py-2 text-sm">
-            Columns
-          </summary>
-          <div className="absolute z-10 mt-1 rounded border border-border bg-card p-3 shadow-lg">
-            {table
-              .getAllLeafColumns()
-              .filter((c) => c.getCanHide())
-              .map((c) => (
-                <label key={c.id} className="block whitespace-nowrap text-sm">
-                  <input
-                    type="checkbox"
-                    checked={c.getIsVisible()}
-                    onChange={c.getToggleVisibilityHandler()}
-                  />{" "}
-                  {c.id}
-                </label>
-              ))}
-          </div>
-        </details>
+        <PopoverPanel
+          label="Columns"
+          align="start"
+          closeOnSelect={false}
+          className="p-3"
+          trigger={
+            <button
+              type="button"
+              className="cursor-pointer rounded-md border border-border px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Columns
+            </button>
+          }
+        >
+          {table
+            .getAllLeafColumns()
+            .filter((c) => c.getCanHide())
+            .map((c) => (
+              <label key={c.id} className="block whitespace-nowrap text-sm">
+                <input
+                  type="checkbox"
+                  checked={c.getIsVisible()}
+                  onChange={c.getToggleVisibilityHandler()}
+                />{" "}
+                {c.id}
+              </label>
+            ))}
+        </PopoverPanel>
         {Array.from(params.entries())
           .filter(
             ([k]) => !["q", "page", "sort", "hidden", "selected"].includes(k),

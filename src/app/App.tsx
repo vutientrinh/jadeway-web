@@ -394,6 +394,14 @@ export function App() {
 
                   <Route path="me" element={<Account />} />
                   <Route path="me/verify" element={<Account verify />} />
+                  <Route
+                    path="me/addresses"
+                    element={<Navigate to="/me?tab=addresses" replace />}
+                  />
+                  <Route
+                    path="me/security"
+                    element={<Navigate to="/me" replace />}
+                  />
                 </Route>
               </Route>
               <Route element={<Guard />}>

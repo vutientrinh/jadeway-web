@@ -18,6 +18,8 @@ import {
   ArrowLeftRight,
   BookOpenCheck,
   ScrollText,
+  Plus,
+  CornerDownLeft,
 } from "lucide-react";
 import { api } from "../api/client";
 import { Command } from "cmdk";
@@ -27,6 +29,7 @@ import { useAuth } from "../features/banking/AuthContext";
 import { adminMarketplaceNav } from "../features/admin-marketplace/routes";
 import { Page } from "../components/layout/Page";
 import { ThemeSwitch } from "../components/layout/ThemeSwitch";
+import { PopoverPanel } from "../components/PopoverPanel";
 import { Logo } from "@/components/brand/Logo";
 const breadcrumbLabels: Record<string, string> = {
   customers: "Customers",
@@ -67,6 +70,10 @@ const marketplaceLinks = adminMarketplaceNav.map(
   ({ to, label, icon }) => [to, label, icon] as const,
 );
 const links = [...workspaceLinks, ...marketplaceLinks, ...bankingLinks];
+/** Command K on Apple keyboards, "Ctrl K" everywhere else; the key handler accepts both. */
+function searchShortcutLabel() {
+  return /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? "\u2318K" : "Ctrl K";
+}
 export function AppShell() {
   const auth = useAuth();
   const [collapsed, setCollapsed] = useState(false),
@@ -261,46 +268,50 @@ export function AppShell() {
             >
               <Search size={16} />
               <span className="hidden sm:inline">Search</span>
-              <kbd className="hidden text-xs sm:inline">âŒ˜K</kbd>
+              <kbd className="hidden text-xs sm:inline">
+                {searchShortcutLabel()}
+              </kbd>
             </button>
             <ThemeSwitch />
-            <details className="relative shrink-0">
-              <summary
-                className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full bg-primary text-xs font-semibold uppercase text-primary-foreground [&::-webkit-details-marker]:hidden"
-                aria-label="User menu"
+            <PopoverPanel
+              label="User menu"
+              className="w-44 p-1"
+              trigger={
+                <button
+                  type="button"
+                  aria-label="User menu"
+                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-xs font-semibold uppercase text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {user.slice(0, 2)}
+                </button>
+              }
+            >
+              <button
+                onClick={() => navigate("/admin/profile")}
+                className="flex w-full gap-2 rounded p-2 text-sm hover:bg-muted"
               >
-                {user.slice(0, 2)}
-              </summary>
-              <div className="absolute right-0 z-20 mt-2 w-44 rounded-md border border-border bg-card p-1 shadow-lg">
-                <button
-                  onClick={() => navigate("/admin/profile")}
-                  className="flex w-full gap-2 rounded p-2 text-sm hover:bg-muted"
-                >
-                  <UserRound size={16} />
-                  Profile
-                </button>
-                <button
-                  onClick={() => navigate("/admin/settings")}
-                  className="flex w-full gap-2 rounded p-2 text-sm hover:bg-muted"
-                >
-                  <Settings size={16} />
-                  Settings
-                </button>
-                <button
-                  onClick={() => {
-                    void auth
-                      .signOut()
-                      .finally(() =>
-                        navigate("/admin/login", { replace: true }),
-                      );
-                  }}
-                  className="flex w-full gap-2 rounded p-2 text-sm hover:bg-muted"
-                >
-                  <LogOut size={16} />
-                  Sign out
-                </button>
-              </div>
-            </details>
+                <UserRound size={16} />
+                Profile
+              </button>
+              <button
+                onClick={() => navigate("/admin/settings")}
+                className="flex w-full gap-2 rounded p-2 text-sm hover:bg-muted"
+              >
+                <Settings size={16} />
+                Settings
+              </button>
+              <button
+                onClick={() => {
+                  void auth
+                    .signOut()
+                    .finally(() => navigate("/admin/login", { replace: true }));
+                }}
+                className="flex w-full gap-2 rounded p-2 text-sm hover:bg-muted"
+              >
+                <LogOut size={16} />
+                Sign out
+              </button>
+            </PopoverPanel>
           </Page>
         </header>
         <main id="main-content" tabIndex={-1} className="w-full py-6 md:py-8">
@@ -380,10 +391,11 @@ export function AppShell() {
                       onSelect={() => go(x.to)}
                       className="flex cursor-pointer items-center gap-3 rounded px-3 py-2 text-foreground data-[selected=true]:bg-muted"
                     >
-                      <span>ï¼‹</span>
+                      <Plus size={16} aria-hidden="true" />
                       {x.label}
-                      <span className="ml-auto text-xs text-muted-foreground">
-                        Enter â†µ
+                      <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground">
+                        Enter
+                        <CornerDownLeft size={12} aria-hidden="true" />
                       </span>
                     </Command.Item>
                   ))}
