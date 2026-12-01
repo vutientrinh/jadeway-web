@@ -480,16 +480,12 @@ export default function ShopperShell() {
           {isShopper && (
             <div className="border-t border-border py-1">
               <Link
-                to="/me/addresses"
+                to="/me?tab=addresses"
+                // Already on this URL the route does not change, so close the menu here.
+                onClick={() => setOpenPopover(null)}
                 className="block min-h-11 rounded px-3 py-3 text-sm hover:bg-muted"
               >
                 Addresses
-              </Link>
-              <Link
-                to="/me/security"
-                className="block min-h-11 rounded px-3 py-3 text-sm hover:bg-muted"
-              >
-                Security
               </Link>
             </div>
           )}

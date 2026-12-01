@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThemeSwitch } from "../components/layout/ThemeSwitch";
@@ -27,6 +27,63 @@ describe("ThemeSwitch", () => {
         screen.getByLabelText(`Theme: ${theme.toLowerCase()}. Change theme`),
       ).toBeVisible();
     }
+  });
+
+  it("closes on an outside click without changing the theme", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <ThemeSwitch />
+        <p>Page content</p>
+      </>,
+    );
+    const trigger = screen.getByRole("button", { name: /Change theme/ });
+    await user.click(trigger);
+    expect(screen.getByRole("dialog", { name: "Theme" })).toBeVisible();
+
+    await user.click(screen.getByText("Page content"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(localStorage.getItem("payment-theme")).toBeNull();
+  });
+
+  it("works from the keyboard and returns focus to the button on Esc", async () => {
+    const user = userEvent.setup();
+    render(<ThemeSwitch />);
+    const trigger = screen.getByRole("button", { name: /Change theme/ });
+
+    await user.tab();
+    expect(trigger).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Light" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(trigger).toHaveFocus());
+
+    await user.keyboard("{Enter}");
+    await user.tab();
+    await user.keyboard("{Enter}");
+    expect(localStorage.getItem("payment-theme")).toBe("dark");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("closes when another header menu is opened", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <ThemeSwitch />
+        <details>
+          <summary>User menu</summary>
+          <button type="button">Profile</button>
+        </details>
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: /Change theme/ }));
+    await user.click(screen.getByText("User menu"));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("User menu").parentElement).toHaveAttribute("open");
   });
 
   it("updates the applied theme when the system preference changes", async () => {

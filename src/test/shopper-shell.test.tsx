@@ -151,6 +151,29 @@ describe("ShopperShell cart badge", () => {
     expect(localStorage.getItem("payment-theme")).toBe("dark");
   });
 
+  it("links Addresses to the account tab and has no Security item", async () => {
+    requestMock.mockImplementation((path: string) => {
+      if (path === "/wallets/me")
+        return Promise.resolve({ availableBalance: "100000" });
+      if (path === "/cart") return Promise.resolve(cart(0));
+      return Promise.resolve([]);
+    });
+    const user = userEvent.setup();
+    renderShopperShell();
+    await user.click(
+      screen.getByRole("button", { name: "Account menu, Minh An" }),
+    );
+    const addresses = screen.getByRole("link", { name: "Addresses" });
+    expect(addresses).toHaveAttribute("href", "/me?tab=addresses");
+    expect(
+      screen.queryByRole("link", { name: "Security" }),
+    ).not.toBeInTheDocument();
+    await user.click(addresses);
+    expect(
+      screen.queryByRole("link", { name: "Addresses" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("offers guest sign-in and register actions", () => {
     (authState as { user: unknown }).user = null;
     requestMock.mockImplementation((path: string) => {

@@ -7,6 +7,7 @@ import {
 } from "react-router-dom";
 import { Page } from "../../components/layout/Page";
 import { ThemeSwitch } from "../../components/layout/ThemeSwitch";
+import { PopoverPanel } from "../../components/PopoverPanel";
 import { Logo } from "@/components/brand/Logo";
 import { brand } from "../../config/brand";
 import { useAuth } from "../banking/AuthContext";
@@ -59,76 +60,84 @@ export function SellerShell() {
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <details className="relative">
-              <summary
-                aria-label={`Notifications${dashboard.data ? `, ${dashboard.data.toConfirm} orders to confirm and ${lowStock} low stock variants` : ""}`}
-                className="relative grid h-11 w-11 cursor-pointer list-none place-items-center rounded-md hover:bg-muted [&::-webkit-details-marker]:hidden"
-              >
-                <Bell size={18} aria-hidden="true" />
-                {!!(dashboard.data?.toConfirm || lowStock) && (
-                  <span className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] text-primary-foreground">
-                    {(dashboard.data?.toConfirm ?? 0) + lowStock}
-                  </span>
-                )}
-              </summary>
-              <div className="absolute right-0 z-30 mt-2 w-60 rounded-md border border-border bg-popover p-2 shadow-lg">
-                <p className="px-2 py-2 text-sm font-semibold">Notifications</p>
-                <Link
-                  to="/seller/orders?status=TO_CONFIRM"
-                  className="block rounded px-2 py-2 text-sm hover:bg-muted"
-                >
-                  Orders to confirm{" "}
-                  <span className="float-right tabular-nums">
-                    {dashboard.data?.toConfirm ?? 0}
-                  </span>
-                </Link>
-                <Link
-                  to="/seller/inventory?lowStock=true"
-                  className="block rounded px-2 py-2 text-sm hover:bg-muted"
-                >
-                  Low stock variants{" "}
-                  <span className="float-right tabular-nums">{lowStock}</span>
-                </Link>
-              </div>
-            </details>
-            <ThemeSwitch />
-            <details className="relative">
-              <summary
-                aria-label="Seller account menu"
-                className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-full bg-muted font-semibold [&::-webkit-details-marker]:hidden"
-              >
-                {(user?.fullName || user?.phone || "S")
-                  .slice(0, 1)
-                  .toUpperCase()}
-              </summary>
-              <div className="absolute right-0 z-30 mt-2 w-52 rounded-md border border-border bg-popover p-2 shadow-lg">
-                <p className="border-b border-border px-2 py-2 text-sm font-medium">
-                  {settings.data?.shopName || user?.fullName || "Seller"}
-                </p>
-                <Link
-                  to="/seller/settings"
-                  className="block min-h-11 rounded px-2 py-3 text-sm hover:bg-muted"
-                >
-                  Settings
-                </Link>
-                <Link
-                  to="/seller/onboarding"
-                  className="block min-h-11 rounded px-2 py-3 text-sm hover:bg-muted"
-                >
-                  Seller onboarding
-                </Link>
+            <PopoverPanel
+              label="Notifications"
+              className="w-60 p-2"
+              trigger={
                 <button
-                  className="flex min-h-11 w-full items-center gap-2 rounded px-2 py-3 text-left text-sm text-primary hover:bg-muted"
-                  onClick={() =>
-                    void signOut().finally(() =>
-                      navigate("/seller/login", { replace: true }),
-                    )
-                  }
+                  type="button"
+                  aria-label={`Notifications${dashboard.data ? `, ${dashboard.data.toConfirm} orders to confirm and ${lowStock} low stock variants` : ""}`}
+                  className="relative grid h-11 w-11 cursor-pointer place-items-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  <LogOut size={16} aria-hidden="true" /> Sign out
+                  <Bell size={18} aria-hidden="true" />
+                  {!!(dashboard.data?.toConfirm || lowStock) && (
+                    <span className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] text-primary-foreground">
+                      {(dashboard.data?.toConfirm ?? 0) + lowStock}
+                    </span>
+                  )}
                 </button>
-              </div>
-            </details>
+              }
+            >
+              <p className="px-2 py-2 text-sm font-semibold">Notifications</p>
+              <Link
+                to="/seller/orders?status=TO_CONFIRM"
+                className="block rounded px-2 py-2 text-sm hover:bg-muted"
+              >
+                Orders to confirm{" "}
+                <span className="float-right tabular-nums">
+                  {dashboard.data?.toConfirm ?? 0}
+                </span>
+              </Link>
+              <Link
+                to="/seller/inventory?lowStock=true"
+                className="block rounded px-2 py-2 text-sm hover:bg-muted"
+              >
+                Low stock variants{" "}
+                <span className="float-right tabular-nums">{lowStock}</span>
+              </Link>
+            </PopoverPanel>
+            <ThemeSwitch />
+            <PopoverPanel
+              label="Seller account menu"
+              className="w-52 p-2"
+              trigger={
+                <button
+                  type="button"
+                  aria-label="Seller account menu"
+                  className="grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-muted font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {(user?.fullName || user?.phone || "S")
+                    .slice(0, 1)
+                    .toUpperCase()}
+                </button>
+              }
+            >
+              <p className="border-b border-border px-2 py-2 text-sm font-medium">
+                {settings.data?.shopName || user?.fullName || "Seller"}
+              </p>
+              <Link
+                to="/seller/settings"
+                className="block min-h-11 rounded px-2 py-3 text-sm hover:bg-muted"
+              >
+                Settings
+              </Link>
+              <Link
+                to="/seller/onboarding"
+                className="block min-h-11 rounded px-2 py-3 text-sm hover:bg-muted"
+              >
+                Seller onboarding
+              </Link>
+              <button
+                className="flex min-h-11 w-full items-center gap-2 rounded px-2 py-3 text-left text-sm text-primary hover:bg-muted"
+                onClick={() =>
+                  void signOut().finally(() =>
+                    navigate("/seller/login", { replace: true }),
+                  )
+                }
+              >
+                <LogOut size={16} aria-hidden="true" /> Sign out
+              </button>
+            </PopoverPanel>
           </div>
         </div>
       </header>

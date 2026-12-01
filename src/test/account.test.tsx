@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it } from "vitest";
+import { toast } from "sonner";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import Account from "../features/banking/Account";
 import { AuthProvider, useAuth } from "../features/banking/AuthContext";
 import AuthPage from "../features/banking/AuthPage";
@@ -29,14 +30,14 @@ function AccountAfterRestore() {
   return user ? <Account /> : null;
 }
 
-function mountAccount() {
+function mountAccount(path = "/me") {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>
           <AccountAfterRestore />
         </MemoryRouter>
       </AuthProvider>
@@ -62,7 +63,10 @@ function mountAuthPage() {
   );
 }
 
+const toastSuccess = vi.spyOn(toast, "success");
+
 beforeEach(() => {
+  toastSuccess.mockClear();
   localStorage.clear();
   sessionStorage.clear();
   resetBanking();
@@ -168,12 +172,25 @@ describe("shopper account management", () => {
     );
   });
 
-  it("validates password confirmation and saves a matching password", async () => {
+  it("opens on Profile for an unknown tab and offers no Security tab", async () => {
+    await signInWithoutDevice();
+    mountAccount("/me?tab=security");
+    await screen.findByRole("heading", { name: "Profile" });
+    expect(
+      screen.getByRole("heading", { name: "Change password" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Security" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/planned for P4/)).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("\ufffd");
+  });
+
+  it("validates password confirmation and saves a matching password from Profile", async () => {
     const user = userEvent.setup();
     await signInWithoutDevice();
     mountAccount();
     await screen.findByRole("heading", { name: "Profile" });
-    await user.click(screen.getByRole("button", { name: "Security" }));
     await user.type(screen.getByLabelText("Current password"), "demo123");
     await user.type(screen.getByLabelText(/^New password/), "newpass123");
     await user.type(
@@ -190,6 +207,7 @@ describe("shopper account management", () => {
     await waitFor(() =>
       expect(screen.getByLabelText(/^New password/)).toHaveValue(""),
     );
+    expect(toastSuccess).toHaveBeenCalledWith("Password updated.");
 
     const loginResponse = await fetch(apiUrl("/auth/login"), {
       method: "POST",

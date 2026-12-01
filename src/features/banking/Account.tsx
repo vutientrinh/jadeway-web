@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "../../components/ui/button";
 import { Illustration } from "../../components/brand/Illustration";
@@ -16,7 +16,7 @@ import { useAuth } from "./AuthContext";
 import { PasswordStrength } from "./OtpChallenge";
 import type { Address, User, Wallet } from "./types";
 
-type AccountSection = "profile" | "addresses" | "security" | "verification";
+type AccountSection = "profile" | "addresses" | "verification";
 type AddressInput = {
   recipient: string;
   phone: string;
@@ -31,7 +31,6 @@ type AddressMutation = {
 const accountSections: { id: AccountSection; label: string }[] = [
   { id: "profile", label: "Profile" },
   { id: "addresses", label: "Addresses" },
-  { id: "security", label: "Security" },
   { id: "verification", label: "Verification" },
 ];
 function fullAddress(value: string) {
@@ -60,7 +59,18 @@ function initials(name: string) {
 export default function Account({ verify = false }: { verify?: boolean }) {
   const { user, setUser } = useAuth();
   const queryClient = useQueryClient();
-  const [activeSection, setActiveSection] = useState<AccountSection>("profile");
+  // The open tab lives in the URL (`/me?tab=addresses`) so menu links and Back work.
+  const [params, setParams] = useSearchParams();
+  const activeSection =
+    accountSections.find((section) => section.id === params.get("tab"))?.id ??
+    "profile";
+  function openSection(section: AccountSection) {
+    if (section === activeSection) return;
+    const next = new URLSearchParams(params);
+    if (section === "profile") next.delete("tab");
+    else next.set("tab", section);
+    setParams(next);
+  }
   const [profileName, setProfileName] = useState(user?.fullName ?? "");
   const [profileEmail, setProfileEmail] = useState(user?.email ?? "");
   const [editing, setEditing] = useState<Address | null>(null);
@@ -211,7 +221,7 @@ export default function Account({ verify = false }: { verify?: boolean }) {
       <section className="space-y-5">
         <header>
           <p className="text-sm font-medium text-primary">
-            Account � Verification
+            Account · Verification
           </p>
           <h1 className="mt-1 text-2xl font-semibold">Verify identity</h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -257,7 +267,7 @@ export default function Account({ verify = false }: { verify?: boolean }) {
             ))}
             <Button type="submit" disabled={verificationMutation.isPending}>
               {verificationMutation.isPending
-                ? "Submitting�"
+                ? "Submitting…"
                 : "Verify identity"}
             </Button>
             {verificationMutation.error && (
@@ -320,7 +330,7 @@ export default function Account({ verify = false }: { verify?: boolean }) {
               key={section.id}
               type="button"
               aria-pressed={activeSection === section.id}
-              onClick={() => setActiveSection(section.id)}
+              onClick={() => openSection(section.id)}
               className={`min-h-11 border-b-2 px-4 text-sm font-medium ${activeSection === section.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
             >
               {section.label}
@@ -392,9 +402,74 @@ export default function Account({ verify = false }: { verify?: boolean }) {
                 type="submit"
                 disabled={!isProfileDirty || profileMutation.isPending}
               >
-                {profileMutation.isPending ? "Saving�" : "Save profile"}
+                {profileMutation.isPending ? "Saving…" : "Save profile"}
               </Button>
             </div>
+          </form>
+        </section>
+      )}
+
+      {activeSection === "profile" && (
+        <section
+          aria-labelledby="password-heading"
+          className="max-w-3xl rounded-2xl border border-border bg-card p-5 sm:p-7"
+        >
+          <h2 id="password-heading" className="text-lg font-semibold">
+            Change password
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Use your current password to set a new one.
+          </p>
+          <form onSubmit={submitPassword} className="mt-5 max-w-md space-y-4">
+            <label className="block text-sm font-medium">
+              Current password
+              <input
+                required
+                type="password"
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-3"
+              />
+            </label>
+            <label className="block text-sm font-medium">
+              New password
+              <input
+                required
+                minLength={8}
+                type="password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-3"
+              />
+              <PasswordStrength value={newPassword} />
+            </label>
+            <label className="block text-sm font-medium">
+              Confirm new password
+              <input
+                required
+                minLength={8}
+                type="password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-3"
+              />
+            </label>
+            {passwordError && (
+              <p role="alert" className="text-sm text-destructive">
+                {passwordError}
+              </p>
+            )}
+            {/* Secondary style: "Save profile" is the primary action of this tab. */}
+            <Button
+              type="submit"
+              className="border border-border bg-transparent text-foreground hover:bg-muted"
+              disabled={passwordMutation.isPending}
+            >
+              {passwordMutation.isPending ? "Updating…" : "Update password"}
+            </Button>
           </form>
         </section>
       )}
@@ -515,74 +590,6 @@ export default function Account({ verify = false }: { verify?: boolean }) {
         </section>
       )}
 
-      {activeSection === "security" && (
-        <section
-          aria-labelledby="security-heading"
-          className="grid max-w-4xl gap-4 lg:grid-cols-2"
-        >
-          <div className="rounded-2xl border border-border bg-card p-5 sm:p-7">
-            <h2 id="security-heading" className="text-lg font-semibold">
-              Change password
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Use your current password to set a new one.
-            </p>
-            <form onSubmit={submitPassword} className="mt-5 space-y-4">
-              <label className="block text-sm font-medium">
-                Current password
-                <input
-                  required
-                  type="password"
-                  autoComplete="current-password"
-                  value={currentPassword}
-                  onChange={(event) => setCurrentPassword(event.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-3"
-                />
-              </label>
-              <label className="block text-sm font-medium">
-                New password
-                <input
-                  required
-                  minLength={8}
-                  type="password"
-                  autoComplete="new-password"
-                  value={newPassword}
-                  onChange={(event) => setNewPassword(event.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-3"
-                />
-                <PasswordStrength value={newPassword} />
-              </label>
-              <label className="block text-sm font-medium">
-                Confirm new password
-                <input
-                  required
-                  minLength={8}
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-3"
-                />
-              </label>
-              {passwordError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {passwordError}
-                </p>
-              )}
-              <Button type="submit" disabled={passwordMutation.isPending}>
-                {passwordMutation.isPending ? "Updating�" : "Update password"}
-              </Button>
-            </form>
-          </div>
-          <div className="rounded-2xl border border-border bg-card p-5 sm:p-7">
-            <h2 className="text-lg font-semibold">Active sessions</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Device and session management is planned for P4.
-            </p>
-          </div>
-        </section>
-      )}
-
       {activeSection === "verification" && (
         <section
           aria-labelledby="verification-heading"
@@ -614,7 +621,7 @@ export default function Account({ verify = false }: { verify?: boolean }) {
             <>
               {wallet.isPending ? (
                 <p role="status" className="mt-5 text-sm text-muted-foreground">
-                  Loading wallet limits�
+                  Loading wallet limits…
                 </p>
               ) : wallet.data ? (
                 <dl className="mt-5 grid gap-3 sm:grid-cols-3">
@@ -723,7 +730,7 @@ export default function Account({ verify = false }: { verify?: boolean }) {
               </Button>
               <Button type="submit" disabled={addressMutation.isPending}>
                 {addressMutation.isPending
-                  ? "Saving�"
+                  ? "Saving…"
                   : editing
                     ? "Save address"
                     : "Add address"}
