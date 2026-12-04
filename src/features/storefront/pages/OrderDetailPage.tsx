@@ -144,7 +144,12 @@ export default function OrderDetailPage() {
   const o = order.data;
   const can = (a: (typeof o.actions)[number]) => o.actions.includes(a);
   const itemsTotal = sumMoney(o.items.map((i) => i.lineTotal));
-  const hasActions = can("PAY") || can("CONFIRM_RECEIVED") || can("CANCEL");
+  const hasActions =
+    can("PAY") ||
+    can("CONFIRM_RECEIVED") ||
+    can("CANCEL") ||
+    can("RETURN") ||
+    !!o.returnId;
 
   async function confirmReceived() {
     try {
@@ -249,6 +254,22 @@ export default function OrderDetailPage() {
                     Confirm received
                   </button>
                 </>
+              )}
+              {can("RETURN") && (
+                <Link
+                  to={`/me/returns/new?order=${o.id}`}
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
+                >
+                  Return items
+                </Link>
+              )}
+              {o.returnId && (
+                <Link
+                  to={`/me/returns/${o.returnId}`}
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
+                >
+                  View return
+                </Link>
               )}
               {can("CANCEL") && (
                 <button

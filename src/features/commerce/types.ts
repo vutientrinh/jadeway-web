@@ -257,9 +257,13 @@ export interface ShopperOrder {
   total: Money;
   createdAt: string;
   actions: OrderAction[];
+  /** Latest return on this order, when one exists (links to /me/returns/:id). */
+  returnId?: string;
 }
 export interface OrderDetail extends ShopperOrder {
   items: (OrderItemPreview & {
+    /** The `orderItemId` used by returns. */
+    id: string;
     variantId?: string;
     unitPrice: Money;
     lineTotal: Money;
@@ -385,3 +389,106 @@ export interface SellerOrderDetail extends OrderDetail {
     escrowStatus: string;
   };
 }
+
+export type ReturnReason =
+  "DAMAGED" | "WRONG_ITEM" | "NOT_AS_DESCRIBED" | "CHANGED_MIND" | "OTHER";
+export type ReturnStatus =
+  | "REQUESTED"
+  | "APPROVED"
+  | "REJECTED"
+  | "DISPUTED"
+  | "REFUNDED"
+  | "CLOSED"
+  | "CANCELLED";
+export type ReturnAction = "CANCEL" | "ESCALATE" | "MESSAGE";
+export type ReturnActor = "SHOPPER" | "SELLER" | "SUPPORT" | "SYSTEM";
+export type ReturnRefundTo = "ORIGINAL" | "WALLET";
+export interface ReturnItem {
+  orderItemId: string;
+  name: string;
+  imageUrl: string;
+  variantLabel: string;
+  unitPrice: Money;
+  quantity: number;
+}
+export interface ReturnSummary {
+  id: string;
+  returnNumber: string;
+  orderId: string;
+  orderNumber: string;
+  seller: SellerRef;
+  status: ReturnStatus;
+  reason: ReturnReason;
+  itemCount: number;
+  refundAmount: Money;
+  createdAt: string;
+  sellerDeadline?: string;
+}
+export interface ReturnDetail extends ReturnSummary {
+  items: ReturnItem[];
+  comment?: string;
+  photos: string[];
+  refundTo: ReturnRefundTo;
+  rejectionReason?: string;
+  timeline: {
+    status: ReturnStatus | "RECEIVED";
+    at: string;
+    note?: string;
+    actor: ReturnActor;
+  }[];
+  messages: {
+    id: string;
+    from: "SHOPPER" | "SELLER" | "SUPPORT";
+    text: string;
+    at: string;
+  }[];
+  dispute?: {
+    openedAt: string;
+    note: string;
+    outcome?: "REFUND" | "RELEASE";
+    decidedAt?: string;
+    decisionNote?: string;
+  };
+  refund?: {
+    amount: Money;
+    status: "PENDING" | "SUCCEEDED";
+    journalRef?: string;
+  };
+  /** Shopper view only. */
+  actions: ReturnAction[];
+}
+export interface Returnable {
+  eligible: boolean;
+  reason?: string;
+  windowEndsAt?: string;
+  items: {
+    orderItemId: string;
+    name: string;
+    imageUrl: string;
+    variantLabel: string;
+    unitPrice: Money;
+    maxQuantity: number;
+  }[];
+}
+export interface ReturnCreate {
+  orderId: string;
+  items: { orderItemId: string; quantity: number }[];
+  reason: ReturnReason;
+  comment?: string;
+  photos: string[];
+  refundTo: ReturnRefundTo;
+}
+export type SellerReturnTab =
+  "TO_DECIDE" | "WAITING_GOODS" | "DISPUTED" | "DONE";
+export type SellerReturnSummary = ReturnSummary & { buyer: string };
+export type SellerReturnDetail = Omit<ReturnDetail, "actions"> & {
+  buyer: string;
+};
+export type AdminReturnSummary = ReturnSummary & {
+  customer: { name: string; phone: string };
+};
+export type AdminReturnDetail = Omit<ReturnDetail, "actions"> & {
+  customer: { id: string; name: string; phone: string };
+  sellerOrderId: string;
+  paymentMethod: PaymentMethod;
+};

@@ -20,6 +20,7 @@ import {
   LayoutDashboard,
   LogOut,
   Package,
+  RotateCcw,
   Settings,
 } from "lucide-react";
 const links = [
@@ -27,6 +28,7 @@ const links = [
   { to: "/seller/products", label: "Products", Icon: Package },
   { to: "/seller/inventory", label: "Inventory", Icon: Box },
   { to: "/seller/orders", label: "Orders", Icon: ClipboardList },
+  { to: "/seller/returns", label: "Returns", Icon: RotateCcw },
   { to: "/seller/settings", label: "Settings", Icon: Settings },
 ];
 export function SellerShell() {
@@ -40,7 +42,7 @@ export function SellerShell() {
     ? "full"
     : pathname === "/seller/settings" || pathname === "/seller/onboarding"
       ? "narrow"
-      : /^\/seller\/orders\/[^/]+$/.test(pathname)
+      : /^\/seller\/(orders|returns)\/[^/]+$/.test(pathname)
         ? "content"
         : "wide";
   return (

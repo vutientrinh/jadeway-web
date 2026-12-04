@@ -11,6 +11,7 @@ import type {
   SellerSettings,
 } from "../../features/commerce/types";
 import { productArtwork } from "./product-art";
+import { seedReturns, type StoredReturn } from "./returns";
 
 export interface DB {
   sellers: SellerRef[];
@@ -24,6 +25,7 @@ export interface DB {
   movements: Record<string, InventoryMovement[]>;
   keys: Record<string, { body: string; result: unknown }>;
   notificationReadAt: Record<string, string>;
+  returns: StoredReturn[];
 }
 const uid = () => crypto.randomUUID();
 const categorySeller = [0, 1, 2, 1, 2, 1, 2, 1] as const;
@@ -415,6 +417,7 @@ export function seed(): DB {
                 : [],
           items: [
             {
+              id: uid(),
               variantId: variant.id,
               name: product.name,
               imageUrl: product.imageUrl,
@@ -527,7 +530,7 @@ export function seed(): DB {
         };
       }),
   );
-  return {
+  const db = {
     sellers,
     categories,
     products,
@@ -560,7 +563,9 @@ export function seed(): DB {
     movements: {},
     keys: {},
     notificationReadAt: {},
-  };
+  } as unknown as DB; // `returns` is added by seedReturns (also used to migrate old storage)
+  seedReturns(db);
+  return db;
 }
 const key = "payment-commerce-db-v4";
 const legacyKey = "payment-commerce-db-v3";
@@ -599,6 +604,10 @@ function migrateSeededCategories(db: DB): boolean {
   }
   if (!db.notificationReadAt) {
     db.notificationReadAt = {};
+    changed = true;
+  }
+  if (!db.returns) {
+    seedReturns(db);
     changed = true;
   }
   return changed;

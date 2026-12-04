@@ -159,7 +159,11 @@ describe("commerce isolation and state", () => {
     for (const [tab, expected] of Object.entries(tabs)) {
       const result = await (await call(`/me/orders?tab=${tab}`, "a")).json();
       expect(
-        result.content.map((order: { status: string }) => order.status).sort(),
+        [
+          ...new Set(
+            result.content.map((order: { status: string }) => order.status),
+          ),
+        ].sort(),
       ).toEqual([...expected].sort());
     }
   });

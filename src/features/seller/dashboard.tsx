@@ -9,7 +9,7 @@ import {
 } from "../../components/shared";
 import { TableSkeleton } from "../../components/TableSkeleton";
 import { Button } from "../../components/ui/button";
-import { useSellerDashboard } from "../commerce/api";
+import { useSellerDashboard, useSellerReturns } from "../commerce/api";
 import type { SellerDashboard } from "../commerce/types";
 import { Deadline } from "./common";
 import { netText } from "./seller-utils";
@@ -27,6 +27,7 @@ const hasNoSales = (d: SellerDashboard) =>
 export function Dashboard() {
   const q = useSellerDashboard();
   const lowStock = useLowStockCount();
+  const toDecide = useSellerReturns({ status: "TO_DECIDE", size: 1 });
   return (
     <>
       <PageHeader
@@ -70,6 +71,11 @@ export function Dashboard() {
                 label="Ready to ship"
                 value={q.data.readyToShip}
                 to="/seller/orders?status=READY_TO_SHIP"
+              />
+              <StatCard
+                label="Returns to decide"
+                value={toDecide.data?.totalElements ?? "…"}
+                to="/seller/returns?status=TO_DECIDE"
               />
               <StatCard
                 label="Low stock"
