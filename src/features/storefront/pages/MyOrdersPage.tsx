@@ -67,6 +67,16 @@ function PrimaryAction({
         Track
       </Link>
     );
+  if (order.returnId && order.status === "RETURN_REQUESTED")
+    return (
+      <Link
+        to={`/me/returns/${order.returnId}`}
+        aria-label={label("View return")}
+        className={primaryClass}
+      >
+        View return
+      </Link>
+    );
   if (["COMPLETED", "CANCELLED", "REFUNDED", "RETURNED"].includes(order.status))
     return (
       <button
@@ -164,6 +174,15 @@ function OrderRow({
         >
           View details
         </Link>
+        {order.returnId && order.status !== "RETURN_REQUESTED" && (
+          <Link
+            to={`/me/returns/${order.returnId}`}
+            aria-label={`View return: order ${order.orderNumber}`}
+            className={secondaryClass}
+          >
+            View return
+          </Link>
+        )}
         <PrimaryAction order={order} buyAgain={buyAgain} buying={buying} />
       </div>
     </li>

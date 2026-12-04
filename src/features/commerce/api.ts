@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { request } from "../banking/client";
 import type {
+  AdminReturnDetail,
+  AdminReturnSummary,
   Cart,
   Campaign,
   CatalogHome,
@@ -18,6 +20,12 @@ import type {
   OrderDetail,
   PageResponse,
   PaymentIntent,
+  ReturnCreate,
+  ReturnDetail,
+  ReturnSummary,
+  Returnable,
+  SellerReturnDetail,
+  SellerReturnSummary,
   ProductDetail,
   ProductSummary,
   ProductWrite,
@@ -440,4 +448,125 @@ export const useSellerSettings = () =>
 export const useSaveSellerSettings = () =>
   useCommerceMutation((data: SellerSettings) =>
     request<SellerSettings>("/seller/settings", json("PUT", data)),
+  );
+
+// ---------- returns (TASK-040) ----------
+const returnPoll = (q: {
+  state: { data?: { status: string } };
+}): number | false =>
+  q.state.data &&
+  ["REQUESTED", "APPROVED", "REJECTED", "DISPUTED"].includes(
+    q.state.data.status,
+  )
+    ? 5000
+    : false;
+export const useReturnable = (orderId: string) =>
+  useQuery({
+    queryKey: ["commerce", "returnable", orderId],
+    queryFn: () => request<Returnable>(`/me/orders/${orderId}/returnable`),
+    enabled: !!orderId,
+  });
+export const useCreateReturn = () =>
+  useCommerceMutation(
+    ({ idempotencyKey, ...input }: ReturnCreate & { idempotencyKey: string }) =>
+      request<ReturnDetail>("/me/returns", json("POST", input, idempotencyKey)),
+  );
+export const useMyReturns = (params: Params = {}) =>
+  useQuery({
+    queryKey: ["commerce", "returns", params],
+    queryFn: () =>
+      request<PageResponse<ReturnSummary>>(`/me/returns${query(params)}`),
+  });
+export const useReturn = (id: string) =>
+  useQuery({
+    queryKey: ["commerce", "return", id],
+    queryFn: () => request<ReturnDetail>(`/me/returns/${id}`),
+    enabled: !!id,
+    refetchInterval: returnPoll,
+  });
+export const useCancelReturn = () =>
+  useCommerceMutation((id: string) =>
+    request<ReturnDetail>(`/me/returns/${id}/cancel`, json("POST")),
+  );
+export const useReturnMessage = () =>
+  useCommerceMutation(({ id, text }: { id: string; text: string }) =>
+    request<ReturnDetail>(`/me/returns/${id}/messages`, json("POST", { text })),
+  );
+export const useEscalateReturn = () =>
+  useCommerceMutation(({ id, note }: { id: string; note: string }) =>
+    request<ReturnDetail>(`/me/returns/${id}/escalate`, json("POST", { note })),
+  );
+export const useSellerReturns = (params: Params = {}) =>
+  useQuery({
+    queryKey: ["commerce", "seller", "returns", params],
+    queryFn: () =>
+      request<PageResponse<SellerReturnSummary>>(
+        `/seller/returns${query(params)}`,
+      ),
+  });
+export const useSellerReturn = (id: string) =>
+  useQuery({
+    queryKey: ["commerce", "seller", "return", id],
+    queryFn: () => request<SellerReturnDetail>(`/seller/returns/${id}`),
+    enabled: !!id,
+    refetchInterval: returnPoll,
+  });
+export const useSellerReturnAction = () =>
+  useCommerceMutation(
+    ({
+      id,
+      ...input
+    }: { id: string } & (
+      | { action: "approve"; note?: string }
+      | { action: "reject"; reason: string }
+      | { action: "confirm-received" }
+      | { action: "messages"; text: string }
+    )) => {
+      const { action, ...payload } = input;
+      return request<SellerReturnDetail>(
+        `/seller/returns/${id}/${action}`,
+        json("POST", Object.keys(payload).length ? payload : undefined),
+      );
+    },
+  );
+export const useExpireReturnDeadline = () =>
+  useCommerceMutation((id: string) =>
+    request<ReturnDetail>(`/dev/returns/${id}/expire-deadline`, json("POST")),
+  );
+export const useAdminReturns = (params: Params = {}) =>
+  useQuery({
+    queryKey: ["commerce", "admin", "returns", params],
+    queryFn: () =>
+      request<PageResponse<AdminReturnSummary>>(
+        `/admin/returns${query(params)}`,
+      ),
+  });
+export const useAdminReturn = (id: string) =>
+  useQuery({
+    queryKey: ["commerce", "admin", "return", id],
+    queryFn: () => request<AdminReturnDetail>(`/admin/returns/${id}`),
+    enabled: !!id,
+    refetchInterval: returnPoll,
+  });
+export const useDecideReturn = () =>
+  useCommerceMutation(
+    ({
+      id,
+      ...input
+    }: {
+      id: string;
+      outcome: "REFUND" | "RELEASE";
+      note: string;
+    }) =>
+      request<AdminReturnDetail>(
+        `/admin/returns/${id}/decide`,
+        json("POST", input),
+      ),
+  );
+export const useAdminReturnMessage = () =>
+  useCommerceMutation(({ id, text }: { id: string; text: string }) =>
+    request<AdminReturnDetail>(
+      `/admin/returns/${id}/messages`,
+      json("POST", { text }),
+    ),
   );

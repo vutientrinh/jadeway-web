@@ -61,6 +61,14 @@ export const storefrontShopperRoutes: RouteObject[] = [
     path: "me/orders/:id",
     lazy: page("content", () => import("./pages/OrderDetailPage")),
   },
+  {
+    path: "me/returns/new",
+    lazy: page("content", () => import("./pages/ReturnNewPage")),
+  },
+  {
+    path: "me/returns/:id",
+    lazy: page("content", () => import("./pages/ReturnDetailPage")),
+  },
 ];
 
 export const storefrontRoutes: RouteObject[] = [

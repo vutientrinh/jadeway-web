@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import {
   FolderTree,
+  RotateCcw,
   ShieldCheck,
   ShoppingBag,
   Store,
@@ -14,7 +15,7 @@ const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({
 });
 
 /**
- * Admin marketplace routes (A-02/03/10–15). Paths are relative to `/admin`: mount them as
+ * Admin marketplace routes (A-02/03/10–16). Paths are relative to `/admin`: mount them as
  * children of the admin shell route. Pages link to absolute `/admin/marketplace/...` URLs.
  */
 export const adminMarketplaceRoutes: RouteObject[] = [
@@ -50,6 +51,14 @@ export const adminMarketplaceRoutes: RouteObject[] = [
     path: "marketplace/orders/:id",
     lazy: page(() => import("./pages/OrderDetailPage")),
   },
+  {
+    path: "marketplace/returns",
+    lazy: page(() => import("./pages/ReturnsPage")),
+  },
+  {
+    path: "marketplace/returns/:id",
+    lazy: page(() => import("./pages/ReturnDetailPage")),
+  },
 ];
 
 export interface AdminNavItem {
@@ -76,5 +85,10 @@ export const adminMarketplaceNav: AdminNavItem[] = [
     to: "/admin/marketplace/orders",
     label: "Marketplace orders",
     icon: ShoppingBag,
+  },
+  {
+    to: "/admin/marketplace/returns",
+    label: "Returns",
+    icon: RotateCcw,
   },
 ];

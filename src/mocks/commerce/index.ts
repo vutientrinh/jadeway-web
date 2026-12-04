@@ -20,6 +20,14 @@ import { identity, bankingData } from "./auth";
 import { SELLER_USER_IDS } from "./seed";
 import { paymentPort } from "./paymentPort";
 import { campaigns } from "./campaigns";
+import {
+  isReturnable,
+  returnGuards,
+  returnHandlers,
+  returnNotifications,
+  sweepReturns,
+  type StoredOrder,
+} from "./returns";
 const API = new URL("/api", location.origin).href;
 const path = (value: string) => `${API}${value}`;
 const id = () => crypto.randomUUID();
@@ -79,8 +87,24 @@ function actions(status: SellerOrderStatus): OrderAction[] {
   if (status === "PENDING_PAYMENT") return ["PAY", "CANCEL"];
   if (["PAID", "CONFIRMED", "PACKED"].includes(status)) return ["CANCEL"];
   if (status === "SHIPPED") return ["TRACK"];
-  if (status === "DELIVERED") return ["CONFIRM_RECEIVED", "RETURN", "TRACK"];
+  if (status === "DELIVERED") return ["CONFIRM_RECEIVED", "TRACK"];
   return [];
+}
+/** Shopper view of a stored order: RETURN only while returnable, plus the latest return id. */
+function shopperView<T extends StoredOrder>(order: T): T {
+  const returns = (getDB().returns ?? []).filter((r) => r.orderId === order.id);
+  const latest = returns.sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  )[0];
+  const withReturn: OrderAction[] =
+    order.status === "DELIVERED" && isReturnable(order)
+      ? [...order.actions.filter((a) => a !== "RETURN"), "RETURN"]
+      : order.actions.filter((a) => a !== "RETURN");
+  return {
+    ...order,
+    actions: withReturn,
+    ...(latest ? { returnId: latest.id } : {}),
+  };
 }
 function transition(
   order: SellerOrderDetail,
@@ -383,7 +407,11 @@ function notificationsFor(request: Request): ShopperNotification[] {
       };
     },
   );
-  return [...orderNotifications, ...topUpNotifications].sort(
+  const returnItems = returnNotifications(
+    (r) => belongs(request, { ownerId: r.ownerId } as StoredOrder),
+    db.notificationReadAt,
+  );
+  return [...orderNotifications, ...topUpNotifications, ...returnItems].sort(
     (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
   );
 }
@@ -397,6 +425,7 @@ export const commerceHandlers = [
   http.all(path("/dev/payment-intents/*"), guard("shopper")),
   http.all(path("/me/orders"), guard("shopper")),
   http.all(path("/me/orders/*"), guard("shopper")),
+  ...returnGuards,
   http.all(path("/me/notifications"), guard("shopper")),
   http.all(path("/me/notifications/*"), guard("shopper")),
   http.all(path("/seller/*"), guard("seller")),
@@ -693,6 +722,7 @@ export const commerceHandlers = [
         createdAt: now(),
         actions: ["PAY", "CANCEL"],
         items: g.items.map((item) => ({
+          id: id(),
           variantId: item.variantId,
           name: item.name,
           imageUrl: item.imageUrl,
@@ -935,6 +965,7 @@ export const commerceHandlers = [
   }),
   http.get(path("/me/orders"), ({ request }) => {
     expire();
+    sweepReturns();
     const u = new URL(request.url);
     const filter = u.searchParams.get("status") ?? u.searchParams.get("tab");
     if (filter && !Object.hasOwn(shopperTabs, filter))
@@ -942,21 +973,26 @@ export const commerceHandlers = [
     const tab = filter as ShopperOrderTab | null;
     return HttpResponse.json(
       page(
-        getDB().orders.filter(
-          (o) =>
-            belongs(request, o) &&
-            (!tab || shopperTabs[tab]?.includes(o.status)),
-        ),
+        getDB()
+          .orders.filter(
+            (o) =>
+              belongs(request, o) &&
+              (!tab || shopperTabs[tab]?.includes(o.status)),
+          )
+          .map(shopperView),
         u,
       ),
     );
   }),
   http.get(path("/me/orders/:id"), ({ params, request }) => {
     expire();
+    sweepReturns();
     const order = getDB().orders.find(
       (o) => o.id === params.id && belongs(request, o),
     );
-    return order ? HttpResponse.json(order) : bad(404, "Order not found");
+    return order
+      ? HttpResponse.json(shopperView(order))
+      : bad(404, "Order not found");
   }),
   http.post(path("/me/orders/:id/pay"), async ({ params, request }) => {
     expire();
@@ -1482,4 +1518,5 @@ export const commerceHandlers = [
     saveDB();
     return HttpResponse.json(getDB().settings[sellerId(request)!]);
   }),
+  ...returnHandlers,
 ];

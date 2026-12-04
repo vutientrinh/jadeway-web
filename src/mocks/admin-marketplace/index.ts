@@ -18,6 +18,16 @@ import type {
 } from "../../features/commerce/types";
 import { getDB, saveDB } from "../commerce/db";
 import { paymentPort } from "../commerce/paymentPort";
+import {
+  adminDetail,
+  adminSummary,
+  customerOf as returnCustomer,
+  message as returnMessage,
+  moveReturn,
+  payRefund,
+  sweepReturns,
+  type StoredReturn,
+} from "../commerce/returns";
 import { adminState, banking, saveAdminState, type BankingView } from "./state";
 
 export { resetAdminMarketplace } from "./state";
@@ -882,6 +892,106 @@ export const adminMarketplaceHandlers = [
         reason,
       );
       return HttpResponse.json({ ok: true });
+    },
+  ),
+  http.get(path("/admin/returns"), ({ request }) => {
+    const g = guard(request);
+    if (g.error) return g.error;
+    sweepReturns();
+    const url = new URL(request.url);
+    const p = url.searchParams;
+    const q = p.get("q")?.toLowerCase().trim();
+    let rows = (getDB().returns ?? []).slice();
+    if (p.get("status"))
+      rows = rows.filter((r) => r.status === p.get("status"));
+    if (p.get("sellerSlug"))
+      rows = rows.filter((r) => r.seller.slug === p.get("sellerSlug"));
+    if (q)
+      rows = rows.filter(
+        (r) =>
+          r.returnNumber.toLowerCase().includes(q) ||
+          r.orderNumber.toLowerCase().includes(q) ||
+          returnCustomer(r).name.toLowerCase().includes(q) ||
+          returnCustomer(r).phone.includes(q),
+      );
+    rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return HttpResponse.json(page(rows.map(adminSummary), url));
+  }),
+  http.get(path("/admin/returns/:id"), ({ request, params }) => {
+    const g = guard(request);
+    if (g.error) return g.error;
+    sweepReturns();
+    const r = (getDB().returns ?? []).find((x) => x.id === params.id);
+    return r
+      ? HttpResponse.json(adminDetail(r))
+      : problem(404, "Return not found");
+  }),
+  http.post(path("/admin/returns/:id/decide"), async ({ request, params }) => {
+    const g = guard(request, "ops");
+    if (g.error) return g.error;
+    sweepReturns();
+    const r = (getDB().returns ?? []).find((x) => x.id === params.id);
+    if (!r) return problem(404, "Return not found");
+    const input = await body<{ outcome: string; note: string }>(request);
+    const note = input.note?.trim();
+    const fieldErrors = [
+      ...(input.outcome !== "REFUND" && input.outcome !== "RELEASE"
+        ? [{ field: "outcome", message: "Choose Refund or Release" }]
+        : []),
+      ...(!note ? [{ field: "note", message: "Enter a note" }] : []),
+    ];
+    if (fieldErrors.length)
+      return problem(400, "Check the highlighted fields", fieldErrors);
+    if (r.status !== "DISPUTED")
+      return problem(409, "Only a disputed return can be decided");
+    const before = r.status;
+    const outcome = input.outcome as "REFUND" | "RELEASE";
+    const dispute = {
+      ...(r.dispute ?? { openedAt: now(), note: "" }),
+      outcome,
+      decidedAt: now(),
+      decisionNote: note!,
+    };
+    if (outcome === "REFUND") {
+      const result = await payRefund(r, "SUPPORT", note);
+      if (!result.ok)
+        return problem(409, `The refund failed: ${result.reason}`);
+    } else moveReturn(r, "CLOSED", "SUPPORT", note);
+    r.dispute = dispute;
+    saveDB();
+    audit(
+      g.user,
+      "return.decide",
+      `return:${r.returnNumber}`,
+      { status: before },
+      {
+        status: r.status,
+        outcome,
+        refund: outcome === "REFUND" ? r.refundAmount : "0",
+      },
+      note,
+    );
+    return HttpResponse.json(adminDetail(r));
+  }),
+  http.post(
+    path("/admin/returns/:id/messages"),
+    async ({ request, params }) => {
+      const g = guard(request, "ops");
+      if (g.error) return g.error;
+      const r: StoredReturn | undefined = (getDB().returns ?? []).find(
+        (x) => x.id === params.id,
+      );
+      if (!r) return problem(404, "Return not found");
+      const text = (await body<{ text: string }>(request)).text?.trim();
+      if (!text)
+        return problem(400, "Write a message first", [
+          { field: "text", message: "Enter a message" },
+        ]);
+      if (!["REQUESTED", "APPROVED", "REJECTED", "DISPUTED"].includes(r.status))
+        return problem(409, "This return is closed for messages");
+      returnMessage(r, "SUPPORT", text);
+      saveDB();
+      return HttpResponse.json(adminDetail(r));
     },
   ),
   http.get(path("/admin/marketplace-audit"), ({ request }) => {

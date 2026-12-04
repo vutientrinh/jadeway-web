@@ -80,6 +80,18 @@ export const sellerRoutes: RouteObject[] = [
         }),
       },
       {
+        path: "returns",
+        ...sellerPageHydration,
+        lazy: async () => ({ Component: (await import("./returns")).Returns }),
+      },
+      {
+        path: "returns/:id",
+        ...sellerPageHydration,
+        lazy: async () => ({
+          Component: (await import("./returns")).ReturnDetailPage,
+        }),
+      },
+      {
         path: "settings",
         ...sellerPageHydration,
         lazy: async () => ({

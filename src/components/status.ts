@@ -63,6 +63,9 @@ const statusMap: Record<string, { tone: StatusTone; icon: LucideIcon }> = {
   OUT_FOR_DELIVERY: { tone: "info", icon: Truck },
   LABEL_CREATED: { tone: "info", icon: Package },
   REFUNDED: { tone: "refunded", icon: RotateCcw },
+  REQUESTED: { tone: "warning", icon: RotateCcw },
+  DISPUTED: { tone: "danger", icon: CircleAlert },
+  CLOSED: { tone: "neutral", icon: Ban },
   RETURNED: { tone: "neutral", icon: RotateCcw },
   CANCELLED: { tone: "neutral", icon: Ban },
 };
