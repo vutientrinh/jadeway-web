@@ -77,6 +77,29 @@ const Receipt = lazy(() =>
 const MyQr = lazy(() =>
   import("../features/banking/Wallet").then((m) => ({ default: m.MyQr })),
 );
+const HelpPage = lazy(() =>
+  import("../features/banking/InfoPages").then((m) => ({
+    default: m.HelpPage,
+  })),
+);
+const TermsPage = lazy(() =>
+  import("../features/banking/InfoPages").then((m) => ({
+    default: m.TermsPage,
+  })),
+);
+const PrivacyPage = lazy(() =>
+  import("../features/banking/InfoPages").then((m) => ({
+    default: m.PrivacyPage,
+  })),
+);
+const ShopperNotFound = lazy(() =>
+  import("../features/banking/InfoPages").then((m) => ({
+    default: m.ShopperNotFound,
+  })),
+);
+const NotificationsPage = lazy(
+  () => import("../features/banking/NotificationsPage"),
+);
 const BankConsole = lazy(() => import("../features/banking/BankConsole"));
 const AdminBanking = lazy(() => import("../features/banking/AdminBanking"));
 const Page = lazy(() => import("./Page"));
@@ -301,14 +324,6 @@ function LegacyRedirect() {
     <Navigate replace to={`/admin${location.pathname}${location.search}`} />
   );
 }
-function Placeholder({ title }: { title: string }) {
-  return (
-    <div>
-      <h1 className="text-2xl font-semibold">{title}</h1>
-      <p className="mt-3 text-muted-foreground">Coming in P2.</p>
-    </div>
-  );
-}
 function GuardAny() {
   const { user, loading } = useAuth();
   if (loading) return <p role="status">Restoring session…</p>;
@@ -386,6 +401,9 @@ export function App() {
                 {storefrontPublicRoutes.map((route) =>
                   mountRoute(route, "storefront-public"),
                 )}
+                <Route path="help" element={<HelpPage />} />
+                <Route path="legal/terms" element={<TermsPage />} />
+                <Route path="legal/privacy" element={<PrivacyPage />} />
 
                 <Route element={<ShopperOnly />}>
                   {storefrontShopperRoutes.map((route) =>
@@ -403,6 +421,7 @@ export function App() {
                     element={<Navigate to="/me" replace />}
                   />
                 </Route>
+                <Route path="*" element={<ShopperNotFound />} />
               </Route>
               <Route element={<Guard />}>
                 <Route path="wallet" element={<WalletHome />} />
@@ -413,12 +432,7 @@ export function App() {
                 <Route path="wallet/tx/:id" element={<TransactionDetail />} />
                 <Route path="wallet/receipt/:id" element={<Receipt />} />
                 <Route path="wallet/qr" element={<MyQr />} />
-                <Route path="me" element={<Account />} />
-                <Route path="me/verify" element={<Account verify />} />
-                <Route
-                  path="notifications"
-                  element={<Placeholder title="Notifications" />}
-                />
+                <Route path="notifications" element={<NotificationsPage />} />
               </Route>
               <Route path="/admin" element={<Guard staff />}>
                 <Route index element={<Dashboard />} />

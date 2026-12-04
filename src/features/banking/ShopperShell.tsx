@@ -581,12 +581,12 @@ export default function ShopperShell() {
               Help
             </Link>
             <Link
-              to="/legal/buyer-protection"
+              to="/help#buyer-protection"
               className="hover:text-foreground"
             >
               Buyer protection
             </Link>
-            <Link to="/legal/returns" className="hover:text-foreground">
+            <Link to="/help#returns" className="hover:text-foreground">
               Returns & refunds
             </Link>
             <Link to="/legal/terms" className="hover:text-foreground">
