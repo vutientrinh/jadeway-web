@@ -20,7 +20,7 @@ Tests start MSW from `src/test/setup.ts`; mock-backed screen tests install the r
 
 ## Styling and money
 
-`src/index.css` maps the light and `.dark` colors from `docs/design/tokens.json` to CSS variables and Tailwind color names. For example `bg-primary text-primary-foreground` uses the same tokens as shared UI. `components/ui` provides composable primitives and Sonner supplies notifications. The tokens are still under review.
+`src/index.css` holds the light and `.dark` brand tokens from `docs/design/DESIGN.md` as CSS variables and Tailwind color names. For example `bg-primary text-primary-foreground` uses the same tokens as shared UI. `components/ui` provides composable primitives and Sonner supplies notifications.
 
 Amounts stay decimal strings. `formatMoney('9007199254740993.1234', 'USD')` passes the string to `Intl.NumberFormat` without binary floating-point conversion; never use JavaScript arithmetic for money. Use a decimal library when a screen needs totals, and treat server totals as authoritative.
 
