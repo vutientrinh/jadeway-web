@@ -306,6 +306,47 @@ export function chargeWalletToEscrow(
   save();
   return { ok: true };
 }
+export type WalletRefundResult =
+  { ok: true; journalRef?: string } | { ok: false; reason: string };
+
+/** Refund marketplace escrow to a shopper wallet once per return (Dr 2030 / Cr 2010). */
+export function refundEscrowToWallet(
+  userId: string,
+  value: string,
+  refs: { returnId?: string; intentId?: string; sellerOrderId: string },
+): WalletRefundResult {
+  const db = get();
+  const anchor = refs.returnId ?? refs.intentId ?? refs.sellerOrderId;
+  const reference = `RETURN-REFUND:${anchor}`;
+  if (db.journals.some((journal) => journal.reference === reference))
+    return { ok: true, journalRef: reference };
+  // the commerce mock may still hold a `phone:<number>` owner id
+  const owner = db.users.find(
+    (candidate) =>
+      candidate.id === userId || `phone:${candidate.phone}` === userId,
+  );
+  if (!owner || !owner.roles.includes("SHOPPER"))
+    return { ok: false, reason: "Shopper wallet not found." };
+  if (!amount(value))
+    return { ok: false, reason: "Enter a positive whole VND amount." };
+  userId = owner.id;
+  const journal = post(db, reference, [
+    { account: "2030", debit: value, credit: "0" },
+    { account: `2010:${userId}`, debit: "0", credit: value },
+  ]);
+  transaction(
+    db,
+    userId,
+    "REFUND",
+    "IN",
+    value,
+    reference,
+    `Refund for order ${refs.sellerOrderId}`,
+    journal.id,
+  );
+  save();
+  return { ok: true, journalRef: reference };
+}
 function post(
   db: BankDB,
   reference: string,

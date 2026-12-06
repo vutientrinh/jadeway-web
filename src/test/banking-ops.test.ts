@@ -4,6 +4,7 @@ import {
   bankingHandlers,
   bankingTrialBalance,
   chargeWalletToEscrow,
+  refundEscrowToWallet,
   resetBanking,
 } from "../mocks/banking";
 const url = (path: string) => new URL(`/api${path}`, window.location.origin);
@@ -77,6 +78,47 @@ describe("bank simulator and admin banking contract", () => {
       saved.journals.filter((entry) => entry.reference === journal.reference),
     ).toHaveLength(1);
     expect(bankingTrialBalance()).toBe("0");
+  });
+
+  it("refunds escrow to the wallet once per return and shows it in the statement", async () => {
+    const token = await login("0900000001");
+    const wallet = async () =>
+      (await (await get("/wallets/me", token)).json()) as {
+        id: string;
+        availableBalance: string;
+      };
+    const before = await wallet();
+    const refs = { returnId: "ret-1", sellerOrderId: "order-1" };
+
+    expect(refundEscrowToWallet(before.id, "250000", refs)).toEqual({
+      ok: true,
+      journalRef: "RETURN-REFUND:ret-1",
+    });
+    expect(refundEscrowToWallet(before.id, "250000", refs).ok).toBe(true);
+    expect((await wallet()).availableBalance).toBe(
+      String(Number(before.availableBalance) + 250000),
+    );
+    expect(bankingTrialBalance()).toBe("0");
+    const statement = (await (
+      await get("/wallets/me/transactions?type=REFUND", token)
+    ).json()) as {
+      content: { type: string; direction: string; amount: string }[];
+    };
+    expect(statement.content).toHaveLength(1);
+    expect(statement.content[0]).toMatchObject({
+      type: "REFUND",
+      direction: "IN",
+      amount: "250000",
+    });
+    expect(
+      refundEscrowToWallet(before.id, "0", { sellerOrderId: "o2" }),
+    ).toEqual({
+      ok: false,
+      reason: "Enter a positive whole VND amount.",
+    });
+    expect(
+      refundEscrowToWallet("nobody", "1000", { sellerOrderId: "o3" }).ok,
+    ).toBe(false);
   });
 
   it("deposits cash idempotently and routes unknown references to suspense", async () => {
