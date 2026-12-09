@@ -1,4 +1,8 @@
 import { useState, type FormEvent } from "react";
+import { SegmentedControl } from "../../components/ui/segmented-control";
+import { Checkbox } from "../../components/ui/checkbox";
+import { Input } from "../../components/ui/input";
+import { Field } from "../../components/ui/field";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -223,14 +227,14 @@ export default function Account({ verify = false }: { verify?: boolean }) {
           <p className="text-sm font-medium text-primary">
             Account · Verification
           </p>
-          <h1 className="mt-1 text-2xl font-semibold">Verify identity</h1>
+          <h1 className="mt-1 text-h2 font-semibold">Verify identity</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Tier 1 verification opens your wallet and raises your account
             limits.
           </p>
         </header>
         {user?.kycTier ? (
-          <div className="rounded-xl border border-border bg-card p-5">
+          <div className="rounded-lg border border-border bg-card p-5">
             <h2 className="font-semibold">Tier 1 verified</h2>
             <Link
               className="mt-3 inline-block text-primary underline"
@@ -242,28 +246,23 @@ export default function Account({ verify = false }: { verify?: boolean }) {
         ) : (
           <form
             onSubmit={submitVerification}
-            className="space-y-4 rounded-xl border border-border bg-card p-5"
+            className="space-y-4 rounded-lg border border-border bg-card p-5"
           >
             {[
               ["fullName", "Full name", "text"],
               ["dateOfBirth", "Date of birth", "date"],
               ["idNumber", "ID number", "text"],
             ].map(([name, label, type]) => (
-              <label key={name} className="block text-sm font-medium">
-                {label}{" "}
-                <span className="text-destructive" aria-hidden="true">
-                  *
-                </span>
-                <input
+              <Field key={name} label={label} required>
+                <Input
                   required
                   type={type}
                   name={name}
                   defaultValue={
                     name === "fullName" ? user?.fullName : undefined
                   }
-                  className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-3"
                 />
-              </label>
+              </Field>
             ))}
             <Button type="submit" disabled={verificationMutation.isPending}>
               {verificationMutation.isPending
@@ -289,7 +288,7 @@ export default function Account({ verify = false }: { verify?: boolean }) {
 
   return (
     <div className="space-y-6 pb-8">
-      <header className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-card p-5 sm:p-7">
+      <header className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-card p-5 sm:p-7">
         <div
           aria-hidden="true"
           className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-primary/10 text-xl font-semibold text-primary"
@@ -298,7 +297,7 @@ export default function Account({ verify = false }: { verify?: boolean }) {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm text-muted-foreground">Shopper account</p>
-          <h1 className="truncate text-2xl font-semibold">
+          <h1 className="truncate text-h2 font-semibold">
             {user?.fullName || "Your account"}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{phone}</p>
@@ -307,42 +306,26 @@ export default function Account({ verify = false }: { verify?: boolean }) {
           Tier {user?.kycTier ?? 0}
         </span>
         {(user?.kycTier ?? 0) < 1 && (
-          <Link
-            to="/me/verify"
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground sm:w-auto"
-          >
-            Verify to raise limits
-          </Link>
+          <Button asChild className="w-full sm:w-auto">
+            <Link to="/me/verify">Verify to raise limits</Link>
+          </Button>
         )}
       </header>
 
-      <nav
-        aria-label="Account sections"
-        className="overflow-x-auto border-b border-border"
-      >
-        <div
-          className="flex min-w-max gap-2"
-          role="group"
-          aria-label="Account sections"
-        >
-          {accountSections.map((section) => (
-            <button
-              key={section.id}
-              type="button"
-              aria-pressed={activeSection === section.id}
-              onClick={() => openSection(section.id)}
-              className={`min-h-11 border-b-2 px-4 text-sm font-medium ${activeSection === section.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-            >
-              {section.label}
-            </button>
-          ))}
-        </div>
-      </nav>
+      <SegmentedControl
+        label="Account sections"
+        value={activeSection}
+        onValueChange={(id) => openSection(id as typeof activeSection)}
+        segments={accountSections.map((section) => ({
+          value: section.id,
+          label: section.label,
+        }))}
+      />
 
       {activeSection === "profile" && (
         <section
           aria-labelledby="profile-heading"
-          className="max-w-3xl rounded-2xl border border-border bg-card p-5 sm:p-7"
+          className="max-w-3xl rounded-lg border border-border bg-card p-5 sm:p-7"
         >
           <h2 id="profile-heading" className="text-lg font-semibold">
             Profile
@@ -354,41 +337,29 @@ export default function Account({ verify = false }: { verify?: boolean }) {
             onSubmit={submitProfile}
             className="mt-5 grid gap-4 sm:grid-cols-2"
           >
-            <label className="block text-sm font-medium">
-              Full name
-              <input
+            <Field label="Full name">
+              <Input
                 required
                 name="fullName"
                 value={profileName}
                 onChange={(event) => setProfileName(event.target.value)}
-                className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-3"
               />
-            </label>
-            <label className="block text-sm font-medium">
-              Email
-              <input
+            </Field>
+            <Field label="Email">
+              <Input
                 type="email"
                 name="email"
                 value={profileEmail}
                 onChange={(event) => setProfileEmail(event.target.value)}
-                className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-3"
               />
-            </label>
-            <label className="block text-sm font-medium sm:col-span-2">
-              Phone number
-              <input
-                value={phone}
-                readOnly
-                aria-describedby="phone-hint"
-                className="mt-1 min-h-11 w-full cursor-not-allowed rounded-md border border-border bg-muted px-3 text-muted-foreground"
-              />
-              <span
-                id="phone-hint"
-                className="mt-1 block text-xs text-muted-foreground"
-              >
-                Phone changes require OTP and are not available in this demo.
-              </span>
-            </label>
+            </Field>
+            <Field
+              label="Phone number"
+              className="sm:col-span-2"
+              hint="Phone changes require OTP and are not available in this demo."
+            >
+              <Input value={phone} readOnly />
+            </Field>
             {profileError && (
               <p
                 role="alert"
@@ -412,7 +383,7 @@ export default function Account({ verify = false }: { verify?: boolean }) {
       {activeSection === "profile" && (
         <section
           aria-labelledby="password-heading"
-          className="max-w-3xl rounded-2xl border border-border bg-card p-5 sm:p-7"
+          className="max-w-3xl rounded-lg border border-border bg-card p-5 sm:p-7"
         >
           <h2 id="password-heading" className="text-lg font-semibold">
             Change password
@@ -421,42 +392,38 @@ export default function Account({ verify = false }: { verify?: boolean }) {
             Use your current password to set a new one.
           </p>
           <form onSubmit={submitPassword} className="mt-5 max-w-md space-y-4">
-            <label className="block text-sm font-medium">
-              Current password
-              <input
+            <Field label="Current password">
+              <Input
                 required
                 type="password"
                 autoComplete="current-password"
                 value={currentPassword}
                 onChange={(event) => setCurrentPassword(event.target.value)}
-                className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-3"
               />
-            </label>
-            <label className="block text-sm font-medium">
-              New password
-              <input
-                required
-                minLength={8}
-                type="password"
-                autoComplete="new-password"
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-                className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-3"
-              />
+            </Field>
+            <div className="space-y-1.5">
+              <Field label="New password">
+                <Input
+                  required
+                  minLength={8}
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                />
+              </Field>
               <PasswordStrength value={newPassword} />
-            </label>
-            <label className="block text-sm font-medium">
-              Confirm new password
-              <input
+            </div>
+            <Field label="Confirm new password">
+              <Input
                 required
                 minLength={8}
                 type="password"
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
-                className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-3"
               />
-            </label>
+            </Field>
             {passwordError && (
               <p role="alert" className="text-sm text-destructive">
                 {passwordError}
@@ -504,7 +471,7 @@ export default function Account({ verify = false }: { verify?: boolean }) {
               {[1, 2].map((row) => (
                 <div
                   key={row}
-                  className="h-24 animate-pulse rounded-xl bg-muted"
+                  className="h-24 animate-pulse rounded-lg bg-muted"
                 />
               ))}
             </div>
@@ -515,7 +482,7 @@ export default function Account({ verify = false }: { verify?: boolean }) {
               {addresses.data.map((address) => (
                 <article
                   key={address.id}
-                  className="rounded-xl border border-border bg-card p-4 sm:p-5"
+                  className="rounded-lg border border-border bg-card p-4 sm:p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
@@ -568,7 +535,7 @@ export default function Account({ verify = false }: { verify?: boolean }) {
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border border-dashed border-border p-8 text-center">
+            <div className="rounded-lg border border-dashed border-border p-8 text-center">
               <Illustration name="empty-addresses" size="sm" className="mb-3" />
               <h3 className="font-semibold">No saved addresses</h3>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -593,7 +560,7 @@ export default function Account({ verify = false }: { verify?: boolean }) {
       {activeSection === "verification" && (
         <section
           aria-labelledby="verification-heading"
-          className="max-w-3xl rounded-2xl border border-border bg-card p-5 sm:p-7"
+          className="max-w-3xl rounded-lg border border-border bg-card p-5 sm:p-7"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -696,25 +663,15 @@ export default function Account({ verify = false }: { verify?: boolean }) {
               ["district", "District", editingAddress?.district ?? ""],
               ["province", "Province / city", editingAddress?.province ?? ""],
             ].map(([name, label, value]) => (
-              <label key={name} className="block text-sm font-medium">
-                {label}
-                <input
-                  required
-                  name={name}
-                  defaultValue={value}
-                  className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-3"
-                />
-              </label>
+              <Field key={name} label={label}>
+                <Input required name={name} defaultValue={value} />
+              </Field>
             ))}
-            <label className="flex min-h-11 items-center gap-3 text-sm">
-              <input
-                type="checkbox"
-                name="isDefault"
-                defaultChecked={editing?.isDefault ?? !addresses.data?.length}
-                className="h-4 w-4 accent-primary"
-              />
-              Set as default address
-            </label>
+            <Checkbox
+              name="isDefault"
+              defaultChecked={editing?.isDefault ?? !addresses.data?.length}
+              label="Set as default address"
+            />
             {addressError && (
               <p role="alert" className="text-sm text-destructive">
                 {addressError}

@@ -39,17 +39,19 @@ const actions = (onSelect = vi.fn()): DropdownMenuItem[] => [
 const item = (name: string) => screen.getByRole("menuitem", { name });
 
 describe("DropdownMenu", () => {
-  it("has a 44 px trigger and items, and exposes menu semantics", async () => {
+  it("has a 40 px trigger (44 on touch), 36 px items (44 on touch) and exposes menu semantics", async () => {
     const { user, trigger } = setup(actions());
     expect(trigger).toHaveAttribute("aria-haspopup", "menu");
     expect(trigger).toHaveAttribute("aria-expanded", "false");
-    expect(trigger.className).toContain("size-11");
+    expect(trigger.className).toContain("size-10");
+    expect(trigger.className).toContain("pointer-coarse:size-11");
     await user.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     expect(
       screen.getByRole("menu", { name: "More actions for Lamp" }),
     ).toBeInTheDocument();
-    expect(item("Duplicate").className).toContain("min-h-11");
+    expect(item("Duplicate").className).toContain("h-9");
+    expect(item("Duplicate").className).toContain("pointer-coarse:h-11");
   });
 
   it("opens from the keyboard, wraps with arrows and skips disabled items", async () => {

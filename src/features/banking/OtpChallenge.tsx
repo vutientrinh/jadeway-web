@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Input } from "../../components/ui/input";
+import { Field } from "../../components/ui/field";
 import { Button } from "../../components/ui/button";
 import { request } from "./client";
 import type { OtpChallenge as Challenge } from "./types";
@@ -57,20 +59,20 @@ export function OtpChallenge({
   const expiry = challenge.expiresAt;
   return (
     <div className="space-y-2">
-      <label className="block text-sm">
-        Verification code
-        <input
+      <Field label="Verification code">
+        <Input
           required
           name="code"
+          fieldSize="lg"
           inputMode="numeric"
           pattern="[0-9]{6}"
           maxLength={6}
           autoComplete="one-time-code"
           value={code}
           onChange={(event) => onCodeChange?.(event.target.value)}
-          className="mt-1 min-h-12 w-full rounded border border-border bg-background p-3 text-center font-mono text-lg tracking-[0.4em]"
+          className="text-center font-mono text-lg tracking-[0.4em]"
         />
-      </label>
+      </Field>
       {now > 0 && expiry && remaining(expiry, now) === 0 ? (
         <div className="space-y-2">
           <p role="alert" className="text-sm text-destructive">

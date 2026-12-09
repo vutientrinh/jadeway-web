@@ -1,4 +1,5 @@
 import { Link, useLocation, useParams } from "react-router-dom";
+import { Button } from "../../../components/ui/button";
 import { Illustration } from "../../../components/brand/Illustration";
 import { ErrorState } from "../../../components/shared";
 import { useShopperOrders } from "../../commerce/api";
@@ -89,18 +90,12 @@ export default function OrderSuccessPage() {
         />
       </p>
       <div className="flex flex-wrap gap-2">
-        <Link
-          to="/me/orders?tab=TO_SHIP"
-          className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
-        >
-          View orders
-        </Link>
-        <Link
-          to="/"
-          className="inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
-        >
-          Continue shopping
-        </Link>
+        <Button asChild>
+          <Link to="/me/orders?tab=TO_SHIP">View orders</Link>
+        </Button>
+        <Button variant="secondary" asChild>
+          <Link to="/">Continue shopping</Link>
+        </Button>
       </div>
     </div>
   );

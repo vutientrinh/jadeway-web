@@ -19,4 +19,34 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    // TASK-047/048: controls come from src/components/ui; raw controls are an error.
+    files: ["src/**/*.tsx"],
+    ignores: ["src/components/**", "src/test/**", "src/**/*.test.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXOpeningElement[name.name='button']",
+          message:
+            "Use Button / IconButton from components/ui instead of a raw <button>.",
+        },
+        {
+          selector:
+            "JSXOpeningElement[name.name='input']:not(:has(JSXAttribute[name.name='type'][value.value=/^(checkbox|radio|hidden|file)$/]))",
+          message:
+            "Use Input / SearchInput / MoneyInput from components/ui instead of a raw <input>.",
+        },
+        {
+          selector: "JSXOpeningElement[name.name='select']",
+          message: "Use Select from components/ui instead of a raw <select>.",
+        },
+        {
+          selector: "JSXOpeningElement[name.name='textarea']",
+          message:
+            "Use Textarea from components/ui instead of a raw <textarea>.",
+        },
+      ],
+    },
+  },
 ]);

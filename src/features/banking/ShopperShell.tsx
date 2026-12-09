@@ -1,4 +1,5 @@
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Button, IconButton } from "../../components/ui/button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -267,23 +268,22 @@ export default function ShopperShell() {
                     ) : wallet.isPending ? (
                       <span
                         aria-label="Loading balance"
-                        className="inline-block h-4 w-16 animate-pulse rounded bg-muted"
+                        className="inline-block h-4 w-16 animate-pulse rounded-sm bg-muted"
                       />
                     ) : null}
                   </span>
                 </Link>
                 {wallet.data && (
-                  <button
-                    type="button"
+                  <IconButton
                     aria-label={
                       visibleBalance ? "Hide balance" : "Show balance"
                     }
                     aria-pressed={visibleBalance}
                     onClick={() => toggleBalance(!visibleBalance)}
-                    className="grid size-11 place-items-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                    className="size-11"
                   >
                     {visibleBalance ? <EyeOff size={17} /> : <Eye size={17} />}
-                  </button>
+                  </IconButton>
                 )}
               </div>
             )}
@@ -320,19 +320,19 @@ export default function ShopperShell() {
               </Link>
             }
             {user ? (
-              <button
+              <IconButton
                 ref={accountTrigger}
-                type="button"
+                variant="secondary"
                 aria-label={`Account menu, ${user.fullName || user.phone}`}
                 aria-expanded={openPopover === "account"}
                 aria-controls="shopper-account-popover"
                 onClick={() =>
                   setOpenPopover(openPopover === "account" ? null : "account")
                 }
-                className={`grid size-11 shrink-0 place-items-center rounded-full bg-muted font-semibold hover:ring-2 hover:ring-primary focus-visible:outline-2 focus-visible:outline-ring ${isMeSection(pathname) ? "ring-2 ring-primary" : ""}`}
+                className={`size-11 rounded-full font-semibold ${isMeSection(pathname) ? "border-primary" : ""}`}
               >
                 {(user.fullName || user.phone || "U").slice(0, 1).toUpperCase()}
-              </button>
+              </IconButton>
             ) : (
               <div className="hidden shrink-0 items-center gap-1 min-[768px]:flex">
                 <Link
@@ -367,7 +367,7 @@ export default function ShopperShell() {
             <div className="ml-auto flex items-center gap-1">
               <Link
                 to="/login"
-                className="inline-flex min-h-11 items-center rounded px-2 text-sm hover:bg-muted"
+                className="inline-flex min-h-11 items-center rounded-sm px-2 text-sm hover:bg-muted"
               >
                 Sign in
               </Link>
@@ -375,18 +375,18 @@ export default function ShopperShell() {
             </div>
           )}
           {isSellerOrStaff && (
-            <button
+            <IconButton
               ref={mobileAccountTrigger}
-              type="button"
+              variant="secondary"
               aria-label={`Account menu, ${user.fullName || user.phone}`}
               aria-expanded={openPopover === "account"}
               onClick={() =>
                 setOpenPopover(openPopover === "account" ? null : "account")
               }
-              className="ml-auto grid size-11 place-items-center rounded-full bg-muted font-semibold"
+              className="ml-auto size-11 rounded-full font-semibold"
             >
               {(user.fullName || user.phone || "U").slice(0, 1).toUpperCase()}
-            </button>
+            </IconButton>
           )}
           {isSellerOrStaff && (
             <Link
@@ -435,7 +435,7 @@ export default function ShopperShell() {
           {isShopper && (
             <Link
               to="/me"
-              className="block min-h-11 rounded px-3 py-3 text-sm hover:bg-muted"
+              className="block min-h-11 rounded-sm px-3 py-3 text-sm hover:bg-muted"
             >
               My account
             </Link>
@@ -443,7 +443,7 @@ export default function ShopperShell() {
           {hasSellerRole && (
             <Link
               to="/seller"
-              className="flex min-h-11 items-center gap-2 rounded px-3 py-3 text-sm hover:bg-muted"
+              className="flex min-h-11 items-center gap-2 rounded-sm px-3 py-3 text-sm hover:bg-muted"
             >
               <Store size={17} />
               Seller centre
@@ -452,7 +452,7 @@ export default function ShopperShell() {
           {hasStaffRole && (
             <Link
               to="/admin"
-              className="flex min-h-11 items-center gap-2 rounded px-3 py-3 text-sm hover:bg-muted"
+              className="flex min-h-11 items-center gap-2 rounded-sm px-3 py-3 text-sm hover:bg-muted"
             >
               <BriefcaseBusiness size={17} />
               Back office
@@ -465,13 +465,13 @@ export default function ShopperShell() {
             <div className="border-t border-border py-1 min-[1024px]:hidden">
               <Link
                 to="/me/orders"
-                className="block min-h-11 rounded px-3 py-3 text-sm hover:bg-muted"
+                className="block min-h-11 rounded-sm px-3 py-3 text-sm hover:bg-muted"
               >
                 Orders
               </Link>
               <Link
                 to="/wallet"
-                className="block min-h-11 rounded px-3 py-3 text-sm hover:bg-muted"
+                className="block min-h-11 rounded-sm px-3 py-3 text-sm hover:bg-muted"
               >
                 Wallet
               </Link>
@@ -483,19 +483,19 @@ export default function ShopperShell() {
                 to="/me?tab=addresses"
                 // Already on this URL the route does not change, so close the menu here.
                 onClick={() => setOpenPopover(null)}
-                className="block min-h-11 rounded px-3 py-3 text-sm hover:bg-muted"
+                className="block min-h-11 rounded-sm px-3 py-3 text-sm hover:bg-muted"
               >
                 Addresses
               </Link>
             </div>
           )}
-          <button
-            type="button"
+          <Button
+            variant="ghost"
             onClick={signOutAndReturn}
-            className="min-h-11 w-full rounded px-3 py-3 text-left text-sm text-primary hover:bg-muted"
+            className="w-full justify-start px-3 text-primary"
           >
             Sign out
-          </button>
+          </Button>
         </div>
       )}
       <main
@@ -558,7 +558,7 @@ export default function ShopperShell() {
                     {to === "/cart" && cartCount > 0 && (
                       <span
                         aria-hidden="true"
-                        className={`absolute -right-2 -top-2 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] text-primary-foreground motion-safe:transition-transform motion-safe:duration-150 ${cartBump ? "motion-safe:scale-110" : ""}`}
+                        className={`absolute -right-2 -top-2 min-w-4 rounded-full bg-primary px-1 text-center text-xs text-primary-foreground motion-safe:transition-transform motion-safe:duration-150 ${cartBump ? "motion-safe:scale-110" : ""}`}
                       >
                         {cartCount > 99 ? "99+" : cartCount}
                       </span>
@@ -580,10 +580,7 @@ export default function ShopperShell() {
             <Link to="/help" className="hover:text-foreground">
               Help
             </Link>
-            <Link
-              to="/help#buyer-protection"
-              className="hover:text-foreground"
-            >
+            <Link to="/help#buyer-protection" className="hover:text-foreground">
               Buyer protection
             </Link>
             <Link to="/help#returns" className="hover:text-foreground">

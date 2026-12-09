@@ -7,6 +7,9 @@ import {
 import { Check, Store } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { CartItem, Money as MoneyValue } from "../../commerce/types";
+import { Button } from "../../../components/ui/button";
+import { Field } from "../../../components/ui/field";
+import { Input } from "../../../components/ui/input";
 import { errorMessage, useAddAddress } from "../hooks";
 import { lineTotal } from "../lib";
 import { type } from "../type";
@@ -104,8 +107,6 @@ export function AddressForm({
       setValues((v) => ({ ...v, [name]: e.target.value })),
     onKeyDown,
     "aria-invalid": !!error && !values[name].trim(),
-    className:
-      "mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 text-base",
   });
   return (
     <div
@@ -113,49 +114,47 @@ export function AddressForm({
       aria-label="New address"
       className="grid gap-3 sm:grid-cols-2"
     >
-      <label className="block text-sm font-medium">
-        Recipient
-        <input autoComplete="name" {...field("recipient")} />
-      </label>
-      <label className="block text-sm font-medium">
-        Phone
-        <input
-          inputMode="tel"
-          autoComplete="tel"
-          placeholder="0901234567"
-          {...field("phone")}
-        />
-      </label>
-      <label className="block text-sm font-medium sm:col-span-2">
-        Address
-        <input
-          autoComplete="street-address"
-          placeholder="12 Le Loi, District 1, Ho Chi Minh City"
-          {...field("address")}
-        />
-      </label>
+      <Field label="Recipient">
+        {(p) => <Input autoComplete="name" {...p} {...field("recipient")} />}
+      </Field>
+      <Field label="Phone">
+        {(p) => (
+          <Input
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="0901234567"
+            {...p}
+            {...field("phone")}
+          />
+        )}
+      </Field>
+      <Field label="Address" className="sm:col-span-2">
+        {(p) => (
+          <Input
+            autoComplete="street-address"
+            placeholder="12 Le Loi, District 1, Ho Chi Minh City"
+            {...p}
+            {...field("address")}
+          />
+        )}
+      </Field>
       {error && (
         <p role="alert" className="text-sm text-destructive sm:col-span-2">
           {error}
         </p>
       )}
       <div className="flex flex-wrap gap-2 sm:col-span-2">
-        <button
-          type="button"
+        <Button
           onClick={() => void save()}
           disabled={add.isPending}
-          className="min-h-11 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+          loading={add.isPending}
         >
           {add.isPending ? "Saving…" : "Save and use this address"}
-        </button>
+        </Button>
         {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="min-h-11 rounded-md px-4 text-sm font-medium hover:bg-muted"
-          >
+          <Button variant="ghost" onClick={onCancel}>
             Cancel
-          </button>
+          </Button>
         )}
       </div>
     </div>

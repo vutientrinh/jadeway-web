@@ -21,6 +21,9 @@ import {
 import type { CheckoutResult, PaymentIntent } from "../../commerce/types";
 import { QrImage } from "../components/QrImage";
 import { ReservationTimer } from "../components/ReservationTimer";
+import { Button, IconButton } from "../../../components/ui/button";
+import { Field } from "../../../components/ui/field";
+import { Input } from "../../../components/ui/input";
 import { Illustration } from "../../../components/brand/Illustration";
 import { ListSkeleton, StoreNotFound } from "../components/States";
 import { Amount } from "../components/Amount";
@@ -28,8 +31,6 @@ import { errorMessage } from "../hooks";
 import { type } from "../type";
 
 const ACTIVE = ["CREATED", "PROCESSING", "REQUIRES_ACTION"];
-const primaryButton =
-  "inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-5 text-base font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50";
 
 function OtpForm({ intent }: { intent: PaymentIntent }) {
   const confirm = useConfirmPayment();
@@ -61,9 +62,9 @@ function OtpForm({ intent }: { intent: PaymentIntent }) {
         Enter the one-time code we sent to your phone to pay{" "}
         <Amount amount={intent.amount} /> from your wallet.
       </p>
-      <label className="block text-sm font-medium">
-        One-time code
-        <input
+      <Field label="One-time code" className="w-48">
+        <Input
+          fieldSize="lg"
           inputMode="numeric"
           autoComplete="one-time-code"
           maxLength={6}
@@ -71,9 +72,9 @@ function OtpForm({ intent }: { intent: PaymentIntent }) {
           aria-invalid={!!error}
           aria-describedby={error ? "otp-error" : "otp-hint"}
           onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-          className="mt-1 block min-h-12 w-48 rounded-md border border-input bg-background px-3 font-mono text-xl tracking-[0.3em] tabular-nums"
+          className="font-mono text-h3 tracking-[0.3em] tabular-nums"
         />
-      </label>
+      </Field>
       {import.meta.env.DEV && (
         <p id="otp-hint" className="text-xs text-muted-foreground">
           Mock OTP: 123456
@@ -84,13 +85,14 @@ function OtpForm({ intent }: { intent: PaymentIntent }) {
           {error}
         </p>
       )}
-      <button
+      <Button
         type="submit"
+        size="lg"
         disabled={confirm.isPending}
-        className={primaryButton}
+        loading={confirm.isPending}
       >
         {confirm.isPending ? "Confirming…" : "Confirm payment"}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -121,18 +123,16 @@ function CopyField({
         <dt className="text-xs text-muted-foreground">{label}</dt>
         <dd className="truncate font-semibold">{display}</dd>
       </div>
-      <button
-        type="button"
+      <IconButton
         aria-label={`Copy ${label.toLowerCase()}`}
         onClick={() => void copy()}
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-md hover:bg-muted"
       >
         {copied ? (
           <Check size={16} aria-hidden="true" />
         ) : (
           <Copy size={16} aria-hidden="true" />
         )}
-      </button>
+      </IconButton>
     </div>
   );
 }
@@ -196,15 +196,14 @@ function VietQrStep({
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               {(["SUCCEEDED", "FAILED"] as const).map((outcome) => (
-                <button
+                <Button
                   key={outcome}
-                  type="button"
+                  variant="secondary"
                   disabled={simulate.isPending}
                   onClick={() => simulate.mutate({ id: intent.id, outcome })}
-                  className="min-h-11 rounded-md border border-input px-3 font-medium hover:bg-muted disabled:opacity-50"
                 >
                   Simulate {outcome === "SUCCEEDED" ? "success" : "failure"}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -356,14 +355,14 @@ export default function PaymentPage() {
               </div>
             )}
           </section>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
             disabled={cancel.isPending}
             onClick={() => cancel.mutate(p.id)}
-            className="min-h-11 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="text-muted-foreground"
           >
             Cancel payment and release items
-          </button>
+          </Button>
         </>
       )}
 
@@ -377,9 +376,9 @@ export default function PaymentPage() {
           <p className="text-sm text-muted-foreground">
             The seller ships next. We hold your money until the order arrives.
           </p>
-          <Link to="/me/orders?tab=TO_SHIP" className={primaryButton}>
-            View my orders
-          </Link>
+          <Button size="lg" asChild>
+            <Link to="/me/orders?tab=TO_SHIP">View my orders</Link>
+          </Button>
         </section>
       )}
 
@@ -398,21 +397,17 @@ export default function PaymentPage() {
             No money was taken and the items were released.
           </p>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
+            <Button
+              size="lg"
               onClick={() =>
                 navigate("/checkout", { state: { method: otherMethod } })
               }
-              className={primaryButton}
             >
               Try again with {otherMethod === "WALLET" ? "wallet" : "VietQR"}
-            </button>
-            <Link
-              to="/cart"
-              className="inline-flex min-h-12 items-center rounded-md border border-input px-5 text-base font-medium hover:bg-muted"
-            >
-              Back to cart
-            </Link>
+            </Button>
+            <Button variant="secondary" size="lg" asChild>
+              <Link to="/cart">Back to cart</Link>
+            </Button>
           </div>
         </section>
       )}

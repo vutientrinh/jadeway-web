@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { Button } from "../../../components/ui/button";
+import { Radio } from "../../../components/ui/radio";
 import { ApiError } from "../../banking/client";
 import {
   ErrorState,
@@ -75,20 +77,15 @@ function CancelDialog({
           <fieldset>
             <legend className="mb-2 text-sm font-medium">Reason</legend>
             {REASONS.map((r) => (
-              <label
+              <Radio
                 key={r}
-                className="flex min-h-11 items-center gap-3 text-sm"
-              >
-                <input
-                  type="radio"
-                  name="cancel-reason"
-                  value={r}
-                  checked={reason === r}
-                  onChange={() => setReason(r)}
-                  className="h-4 w-4 accent-[var(--primary)]"
-                />
-                {r}
-              </label>
+                name="cancel-reason"
+                value={r}
+                checked={reason === r}
+                onChange={() => setReason(r)}
+                label={r}
+                className="w-full"
+              />
             ))}
           </fieldset>
           {error && (
@@ -97,20 +94,17 @@ function CancelDialog({
             </p>
           )}
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => onOpenChange(false)}
-              className="min-h-11 rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
-            >
+            <Button variant="secondary" onClick={() => onOpenChange(false)}>
               Keep order
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="destructive"
               disabled={action.isPending}
-              className="min-h-11 rounded-md bg-destructive px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+              loading={action.isPending}
             >
               Cancel order
-            </button>
+            </Button>
           </div>
         </form>
       </DialogContent>
@@ -227,12 +221,9 @@ export default function OrderDetailPage() {
                   <p className="text-sm text-muted-foreground">
                     Your items are reserved until the payment window closes.
                   </p>
-                  <Link
-                    to={`/pay/${o.payment.intentId}`}
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
-                  >
-                    Pay now
-                  </Link>
+                  <Button asChild className="w-full">
+                    <Link to={`/pay/${o.payment.intentId}`}>Pay now</Link>
+                  </Button>
                 </>
               )}
               {can("CONFIRM_RECEIVED") && (
@@ -244,41 +235,35 @@ export default function OrderDetailPage() {
                     Confirming releases your payment to the seller. Only confirm
                     when you have all items and they are as described.
                   </p>
-                  <button
-                    type="button"
+                  <Button
                     aria-describedby="confirm-help"
                     disabled={action.isPending}
+                    loading={action.isPending}
                     onClick={() => void confirmReceived()}
-                    className="min-h-11 w-full rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                    className="w-full"
                   >
                     Confirm received
-                  </button>
+                  </Button>
                 </>
               )}
               {can("RETURN") && (
-                <Link
-                  to={`/me/returns/new?order=${o.id}`}
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
-                >
-                  Return items
-                </Link>
+                <Button variant="secondary" asChild className="w-full">
+                  <Link to={`/me/returns/new?order=${o.id}`}>Return items</Link>
+                </Button>
               )}
               {o.returnId && (
-                <Link
-                  to={`/me/returns/${o.returnId}`}
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
-                >
-                  View return
-                </Link>
+                <Button variant="secondary" asChild className="w-full">
+                  <Link to={`/me/returns/${o.returnId}`}>View return</Link>
+                </Button>
               )}
               {can("CANCEL") && (
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
                   onClick={() => setCancelOpen(true)}
-                  className="min-h-11 w-full rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
+                  className="w-full"
                 >
                   Cancel order
-                </button>
+                </Button>
               )}
             </section>
           )}

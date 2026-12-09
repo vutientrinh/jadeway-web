@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "../../../components/ui/button";
 import { ShoppingCart, Truck } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -54,9 +55,9 @@ export default function ProductPage() {
         <span className="sr-only">Loading product</span>
         <div className="mx-auto aspect-square w-full max-w-[560px] rounded-lg bg-muted motion-safe:animate-pulse lg:col-span-7 lg:max-w-none" />
         <div className="space-y-3 lg:col-span-5" aria-hidden="true">
-          <div className="h-7 w-3/4 rounded bg-muted motion-safe:animate-pulse" />
-          <div className="h-5 w-1/3 rounded bg-muted motion-safe:animate-pulse" />
-          <div className="h-9 w-1/2 rounded bg-muted motion-safe:animate-pulse" />
+          <div className="h-7 w-3/4 rounded-sm bg-muted motion-safe:animate-pulse" />
+          <div className="h-5 w-1/3 rounded-sm bg-muted motion-safe:animate-pulse" />
+          <div className="h-9 w-1/2 rounded-sm bg-muted motion-safe:animate-pulse" />
         </div>
       </div>
     );
@@ -168,23 +169,24 @@ function ProductView({ product }: { product: ProductDetail }) {
           )}
           <ShippingLine product={product} />
           <div className="fixed inset-x-0 bottom-[calc(var(--tabbar-h,0px)+env(safe-area-inset-bottom))] z-10 flex gap-2 border-t border-border bg-background p-3 md:static md:border-0 md:p-0">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="lg"
               disabled={!canAdd}
               onClick={() => void addToCart(false)}
-              className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md border border-primary px-4 text-base font-medium text-primary hover:bg-muted disabled:opacity-50"
+              className="flex-1"
+              leadingIcon={<ShoppingCart size={18} aria-hidden="true" />}
             >
-              <ShoppingCart size={18} aria-hidden="true" />
               {add.isPending ? "Adding…" : "Add to cart"}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              size="lg"
               disabled={!canAdd}
               onClick={() => void addToCart(true)}
-              className="min-h-12 flex-1 rounded-md bg-primary px-6 text-base font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+              className="flex-1"
             >
               Buy now
-            </button>
+            </Button>
           </div>
           <SellerCard seller={product.seller} />
         </div>

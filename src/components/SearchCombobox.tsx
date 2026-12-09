@@ -2,6 +2,10 @@ import { useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { Check, ChevronsUpDown } from "lucide-react";
+import { cn } from "../lib/utils";
+import { menuItem, menuPanel } from "./menu-styles";
+import { useThemeScope } from "./useThemeScope";
+import { fieldBase, fieldHeights } from "./ui/field-styles";
 export function SearchCombobox({
   label,
   value,
@@ -14,6 +18,7 @@ export function SearchCombobox({
   options: { value: string; label: string }[];
 }) {
   const [open, setOpen] = useState(false);
+  const scopeRef = useThemeScope();
   const selected = options.find((option) => option.value === value);
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -23,7 +28,11 @@ export function SearchCombobox({
           role="combobox"
           aria-label={label}
           aria-expanded={open}
-          className="mt-1 flex w-full items-center justify-between gap-2 rounded border border-border bg-background p-2 text-left text-sm"
+          className={cn(
+            fieldBase,
+            fieldHeights.md,
+            "mt-1 flex items-center justify-between gap-2 text-left text-sm aria-expanded:border-ring aria-expanded:[box-shadow:var(--shadow-xs),var(--focus-ring)]",
+          )}
         >
           <span className="truncate">
             {selected?.label ??
@@ -37,14 +46,16 @@ export function SearchCombobox({
       <Popover.Portal>
         <Popover.Content
           align="start"
-          sideOffset={4}
-          className="z-50 w-[min(90vw,400px)] rounded-md border border-border bg-card p-2 shadow-lg"
+          sideOffset={8}
+          className={cn(menuPanel, "w-[min(90vw,400px)] p-2")}
+          data-menu-panel
+          ref={scopeRef}
         >
           <Command label={`Search ${label}`}>
             <Command.Input
               autoFocus
               placeholder={`Search ${label.toLowerCase()}`}
-              className="w-full rounded border border-border bg-background p-2 text-sm"
+              className={cn(fieldBase, fieldHeights.md, "text-sm")}
             />
             <Command.List className="max-h-60 overflow-auto py-1">
               <Command.Empty className="p-3 text-sm text-muted-foreground">
@@ -58,15 +69,18 @@ export function SearchCombobox({
                     onChange(option.value);
                     setOpen(false);
                   }}
-                  className="flex cursor-pointer items-center gap-2 rounded p-2 text-sm data-[selected=true]:bg-muted"
+                  className={cn(menuItem, "data-[selected=true]:bg-muted")}
                 >
-                  <Check
-                    size={15}
-                    className={
-                      value === option.value ? "opacity-100" : "opacity-0"
-                    }
-                  />
-                  {option.label}
+                  <span className="min-w-0 flex-1 truncate">
+                    {option.label}
+                  </span>
+                  {value === option.value && (
+                    <Check
+                      size={16}
+                      aria-hidden="true"
+                      className="!text-foreground"
+                    />
+                  )}
                 </Command.Item>
               ))}
             </Command.List>

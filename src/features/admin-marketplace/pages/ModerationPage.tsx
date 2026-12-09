@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "../../../components/ui/button";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -33,20 +34,10 @@ function Preview({ product }: { product: ModerationProduct }) {
         </div>
         {pending && (
           <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setRejecting(true)}
-              className="min-h-10 rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
-            >
+            <Button variant="secondary" onClick={() => setRejecting(true)}>
               Reject
-            </button>
-            <button
-              type="button"
-              onClick={() => setApproving(true)}
-              className="min-h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
-            >
-              Approve listing
-            </button>
+            </Button>
+            <Button onClick={() => setApproving(true)}>Approve listing</Button>
           </div>
         )}
       </header>
@@ -207,7 +198,7 @@ export default function ModerationPage() {
             {Array.from({ length: 4 }, (_, i) => (
               <div
                 key={i}
-                className="h-14 rounded bg-muted motion-safe:animate-pulse"
+                className="h-14 rounded-sm bg-muted motion-safe:animate-pulse"
               />
             ))}
           </div>
@@ -230,18 +221,18 @@ export default function ModerationPage() {
               >
                 {rows.map((p) => (
                   <li key={p.id}>
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
                       aria-current={p.id === selected?.id ? "true" : undefined}
                       onClick={() => set("selected", p.id)}
-                      className={`flex w-full items-center gap-3 p-2 text-left hover:bg-muted ${p.id === selected?.id ? "bg-muted" : ""}`}
+                      className={`h-auto w-full justify-start gap-3 rounded-none p-2 text-left ${p.id === selected?.id ? "bg-muted" : ""}`}
                     >
                       <img
                         src={p.imageUrl}
                         alt=""
                         width={48}
                         height={48}
-                        className="h-12 w-12 rounded bg-muted object-cover"
+                        className="h-12 w-12 rounded-sm bg-muted object-cover"
                       />
                       <span className="min-w-0 flex-1 text-sm">
                         <span className="block truncate font-medium">
@@ -251,31 +242,31 @@ export default function ModerationPage() {
                           {p.seller.name} · <Money amount={p.price} />
                         </span>
                       </span>
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
               {queue.data && queue.data.totalPages > 1 && (
                 <div className="mt-3 flex items-center justify-between text-sm">
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     disabled={page === 0}
                     onClick={() => set("page", String(page - 1))}
-                    className="min-h-10 rounded-md border border-input px-3 text-sm font-medium hover:bg-muted disabled:opacity-40"
                   >
                     Previous
-                  </button>
+                  </Button>
                   <span>
                     Page {page + 1} of {queue.data.totalPages}
                   </span>
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     disabled={page + 1 >= queue.data.totalPages}
                     onClick={() => set("page", String(page + 1))}
-                    className="min-h-10 rounded-md border border-input px-3 text-sm font-medium hover:bg-muted disabled:opacity-40"
                   >
                     Next
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>

@@ -7,7 +7,7 @@ export function Placeholder({ title }: { title: string }) {
         <Illustration name="error-not-found" size="lg" />
       )}
       {title === "Notifications" && <Illustration name="empty-notifications" />}
-      <h1 className="text-2xl font-semibold">{title}</h1>
+      <h1 className="text-h2 font-semibold">{title}</h1>
       <p className="mt-2 text-muted-foreground">
         {title === "Page not found"
           ? "The page you requested could not be found."

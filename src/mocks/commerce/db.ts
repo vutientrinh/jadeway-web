@@ -287,12 +287,71 @@ export function seed(): DB {
       ];
     },
   );
+  // One realistic name per category x leaf (the leaf order of `categoryDefinitions`).
+  const productNames = [
+    [
+      "Nova X5 Smartphone 128 GB",
+      "Aero 14 Ultrabook Laptop",
+      "Pulse ANC Wireless Headphones",
+      "FitBand 7 Smart Watch",
+      "Slim 20000 mAh Power Bank",
+    ],
+    [
+      "Oakline Writing Desk",
+      "Cast-Iron Skillet 26 cm",
+      "Arc Floor Lamp, Warm White",
+      "Cotton Percale Bedding Set",
+      "Stackable Storage Bins, 3-Pack",
+    ],
+    [
+      "Everyday Cotton T-Shirt",
+      "Cloudstep Running Sneakers",
+      "Canvas Weekender Tote",
+      "Sterling Silver Hoop Earrings",
+      "Merino Wool Scarf",
+    ],
+    [
+      "Hydra Barrier Moisturizer 50 ml",
+      "Velvet Matte Lipstick",
+      "Repair Shampoo 400 ml",
+      "Citrus Dawn Eau de Toilette",
+      "Jade Facial Roller",
+    ],
+    [
+      "Adjustable Dumbbell Set 20 kg",
+      "Two-Person Dome Tent",
+      "Road Bike Helmet",
+      "Match Football Size 5",
+      "Trail Hydration Backpack 12 L",
+    ],
+    [
+      "The Lantern Keeper (Novel)",
+      "Money in Plain English",
+      "The Little Fox Bedtime Stories",
+      "Skyward Chronicles, Vol. 1",
+      "Beginner's Guide to Vietnamese",
+    ],
+    [
+      "Brick City Builder Set, 500 pcs",
+      "Family Strategy Board Game",
+      "Plush Rabbit Doll 30 cm",
+      "Kids Balance Bike",
+      "1000-Piece Landscape Puzzle",
+    ],
+    [
+      "Jasmine Rice 5 kg",
+      "Sea Salt Cashew Mix",
+      "Sparkling Lychee Water, 6-Pack",
+      "Highland Arabica Coffee Beans 500 g",
+      "Seasonal Fruit Box 2 kg",
+    ],
+  ];
   const products: ProductDetail[] = Array.from({ length: 40 }, (_, i) => {
     const categoryIndex = i % 8;
     const category = categories[categoryIndex * 6];
     const leaf = categories[categoryIndex * 6 + 1 + Math.floor(i / 8)];
     const seller = sellers[categorySeller[categoryIndex]];
-    const name = `${category.name} item ${i + 1}`;
+    const name = productNames[categoryIndex][Math.floor(i / 8)];
     const price = String(39000 + i * 640000);
     const images = productArtwork(category.slug, i);
     const ratingCount = 20 + i * 3;

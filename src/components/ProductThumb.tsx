@@ -29,7 +29,7 @@ export function ProductThumb({
       data-testid="product-thumb"
       className={cn(
         "relative block aspect-square shrink-0 overflow-hidden bg-muted",
-        rounded && "rounded-[14px]",
+        rounded && "rounded-lg",
         className,
       )}
       style={size === undefined ? undefined : { width: size }}

@@ -1,12 +1,13 @@
 import { useRef, useState, type KeyboardEvent, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button, IconButton } from "../../../components/ui/button";
 import { cn } from "../../../lib/utils";
 import { scrollStripClass } from "../lib";
 
 const SWIPE_THRESHOLD = 40;
 
 const arrowButton =
-  "absolute top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-border bg-background/90 text-foreground hover:bg-muted disabled:opacity-0";
+  "absolute top-1/2 -translate-y-1/2 rounded-full disabled:opacity-0";
 
 /** Product images: thumbnails, prev/next buttons, ←/→ keys on the image, swipe on touch. */
 export function ImageGallery({
@@ -74,27 +75,27 @@ export function ImageGallery({
         />
         {count > 1 && (
           <>
-            <button
-              type="button"
+            <IconButton
+              variant="secondary"
               aria-label="Previous image"
               disabled={current === 0}
               onClick={() => go(current - 1)}
               className={cn(arrowButton, "left-2")}
             >
               <ChevronLeft size={20} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
+            </IconButton>
+            <IconButton
+              variant="secondary"
               aria-label="Next image"
               disabled={current === count - 1}
               onClick={() => go(current + 1)}
               className={cn(arrowButton, "right-2")}
             >
               <ChevronRight size={20} aria-hidden="true" />
-            </button>
+            </IconButton>
             <span
               aria-live="polite"
-              className="absolute bottom-2 right-2 rounded bg-background/90 px-2 py-0.5 text-xs tabular-nums"
+              className="absolute bottom-2 right-2 rounded-sm bg-background/90 px-2 py-0.5 text-xs tabular-nums"
             >
               {current + 1} / {count}
             </span>
@@ -107,13 +108,13 @@ export function ImageGallery({
         >
           {images.map((src, i) => (
             <li key={`${src}-${i}`} className="shrink-0">
-              <button
-                type="button"
+              <Button
+                variant="ghost"
                 aria-label={`Show image ${i + 1} of ${count}`}
                 aria-current={i === current ? "true" : undefined}
                 onClick={() => go(i)}
                 className={cn(
-                  "block h-16 w-16 overflow-hidden rounded-md border-2",
+                  "block h-16 w-16 overflow-hidden border-2 p-0",
                   i === current ? "border-primary" : "border-transparent",
                 )}
               >
@@ -125,7 +126,7 @@ export function ImageGallery({
                   height={64}
                   className="h-full w-full object-cover"
                 />
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

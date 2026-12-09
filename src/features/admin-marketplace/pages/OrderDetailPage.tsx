@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "../../../components/ui/button";
 import { Banknote, CreditCard, Package, Store, Truck } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -99,8 +100,8 @@ export default function OrderDetailPage() {
     return (
       <div role="status" className="space-y-3">
         <span className="sr-only">Loading order</span>
-        <div className="h-8 w-1/3 rounded bg-muted motion-safe:animate-pulse" />
-        <div className="h-60 rounded bg-muted motion-safe:animate-pulse" />
+        <div className="h-8 w-1/3 rounded-sm bg-muted motion-safe:animate-pulse" />
+        <div className="h-60 rounded-sm bg-muted motion-safe:animate-pulse" />
       </div>
     );
   const o = order.data;
@@ -122,13 +123,13 @@ export default function OrderDetailPage() {
           <div className="flex items-center gap-2">
             <StatusBadge status={o.status} />
             {CANCELLABLE.includes(o.status) && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={() => setCancelling(true)}
-                className="min-h-10 rounded-md border border-input px-4 text-sm font-medium text-destructive hover:bg-muted"
+                className="text-destructive"
               >
                 Cancel order
-              </button>
+              </Button>
             )}
           </div>
         }

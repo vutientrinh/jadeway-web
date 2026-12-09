@@ -1,5 +1,9 @@
 import { useState, type FormEvent } from "react";
 import Big from "big.js";
+import { Button } from "../../../components/ui/button";
+import { Field } from "../../../components/ui/field";
+import { Input } from "../../../components/ui/input";
+import { Radio } from "../../../components/ui/radio";
 import type { Category } from "../../commerce/types";
 import { activeFacetCount, type Facets } from "../lib";
 
@@ -32,38 +36,34 @@ function PriceRangeForm({
     setError(undefined);
     onApply({ minPrice: min || undefined, maxPrice: max || undefined });
   };
-  const input =
-    "w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base tabular-nums";
   return (
     <form onSubmit={submit} noValidate aria-label="Price range">
       <div className="flex items-end gap-2">
-        <label className="min-w-0 flex-1 text-xs text-muted-foreground">
-          Min (VND)
-          <input
+        <Field label="Min (VND)" className="min-w-0 flex-1">
+          <Input
             inputMode="numeric"
-            className={`mt-1 ${input}`}
+            className="tabular-nums"
             placeholder="0"
             value={min}
             aria-invalid={!!error}
             aria-describedby={error ? `${idPrefix}-price-error` : undefined}
             onChange={(e) => setMin(e.target.value.replace(/\D/g, ""))}
           />
-        </label>
+        </Field>
         <span aria-hidden="true" className="pb-2 text-muted-foreground">
           –
         </span>
-        <label className="min-w-0 flex-1 text-xs text-muted-foreground">
-          Max (VND)
-          <input
+        <Field label="Max (VND)" className="min-w-0 flex-1">
+          <Input
             inputMode="numeric"
-            className={`mt-1 ${input}`}
+            className="tabular-nums"
             placeholder="Any"
             value={max}
             aria-invalid={!!error}
             aria-describedby={error ? `${idPrefix}-price-error` : undefined}
             onChange={(e) => setMax(e.target.value.replace(/\D/g, ""))}
           />
-        </label>
+        </Field>
       </div>
       {error && (
         <p
@@ -74,12 +74,9 @@ function PriceRangeForm({
           {error}
         </p>
       )}
-      <button
-        type="submit"
-        className="mt-2 min-h-11 w-full rounded-md border border-border text-sm font-medium text-primary hover:bg-muted"
-      >
+      <Button type="submit" variant="secondary" className="mt-2 w-full">
         Apply price
-      </button>
+      </Button>
     </form>
   );
 }
@@ -100,19 +97,14 @@ function RadioRow({
   indent?: boolean;
 }) {
   return (
-    <label
-      className={`flex min-h-11 cursor-pointer items-center gap-3 rounded px-2 text-sm hover:bg-muted ${indent ? "pl-8" : ""} ${checked ? "font-medium" : ""}`}
-    >
-      <input
-        type="radio"
-        name={name}
-        value={value}
-        checked={checked}
-        onChange={() => onSelect(value)}
-        className="h-4 w-4 accent-[var(--primary)]"
-      />
-      {label}
-    </label>
+    <Radio
+      name={name}
+      value={value}
+      checked={checked}
+      onChange={() => onSelect(value)}
+      label={label}
+      className={`w-full rounded-md px-2 hover:bg-muted ${indent ? "pl-8" : ""} ${checked ? "font-medium" : ""}`}
+    />
   );
 }
 
@@ -146,13 +138,9 @@ export function FacetPanel({
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Filters</h2>
         {count > 0 && (
-          <button
-            type="button"
-            onClick={onClear}
-            className="min-h-11 rounded px-2 text-sm text-primary hover:bg-muted"
-          >
+          <Button variant="ghost" onClick={onClear} className="text-primary">
             Clear filters
-          </button>
+          </Button>
         )}
       </div>
       <fieldset>

@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Link } from "react-router-dom";
+import { Button, IconButton } from "../../../components/ui/button";
 import { cn } from "../../../lib/utils";
 import type { Campaign } from "../../commerce/types";
 import { type } from "../type";
@@ -189,18 +190,17 @@ export function HeroCarousel({ campaigns }: { campaigns: Campaign[] }) {
       </div>
       {count > 1 && (
         <div className="mt-3 flex items-center justify-center gap-2">
-          <button
-            type="button"
+          <IconButton
             onClick={() => setPaused((p) => !p)}
             aria-label={paused ? "Play campaigns" : "Pause campaigns"}
-            className="grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+            className="rounded-full text-muted-foreground"
           >
             {paused ? (
               <Play size={16} aria-hidden="true" />
             ) : (
               <Pause size={16} aria-hidden="true" />
             )}
-          </button>
+          </IconButton>
           <div
             role="group"
             aria-label="Choose a campaign"
@@ -208,18 +208,18 @@ export function HeroCarousel({ campaigns }: { campaigns: Campaign[] }) {
             className="flex items-center"
           >
             {campaigns.map((c, i) => (
-              <button
+              <Button
                 key={c.id}
                 ref={(el) => {
                   dots.current[i] = el;
                 }}
-                type="button"
+                variant="ghost"
                 aria-controls="hero-slides"
                 aria-label={`Campaign ${i + 1} of ${count}: ${c.title}`}
                 aria-current={i === active ? "true" : undefined}
                 tabIndex={i === active ? 0 : -1}
                 onClick={() => go(i)}
-                className="group grid h-11 w-8 place-items-center"
+                className="group h-11 w-8 rounded-full px-0 hover:bg-transparent"
               >
                 <span
                   aria-hidden="true"
@@ -230,7 +230,7 @@ export function HeroCarousel({ campaigns }: { campaigns: Campaign[] }) {
                       : "w-2 bg-input group-hover:bg-muted-foreground",
                   )}
                 />
-              </button>
+              </Button>
             ))}
           </div>
         </div>

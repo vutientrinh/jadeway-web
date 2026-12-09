@@ -106,7 +106,7 @@ export default function OrderDetail() {
         />
       </div>
       {p && (
-        <p className="mb-4 rounded bg-muted p-3 text-sm">
+        <p className="mb-4 rounded-sm bg-muted p-3 text-sm">
           This order is locked because a payment exists.
         </p>
       )}
@@ -115,7 +115,7 @@ export default function OrderDetail() {
           <div className="flex justify-between">
             <div>
               <p className="text-sm text-muted-foreground">Order amount</p>
-              <p className="mt-2 text-3xl font-semibold">
+              <p className="mt-2 text-h1 font-semibold">
                 <Money amount={o.orderAmount} />
               </p>
               <h2 className="mt-6 font-semibold">Items</h2>

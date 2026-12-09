@@ -1,3 +1,4 @@
+import { Button } from "../components/ui/button";
 import { Component, type ReactNode } from "react";
 import { Illustration } from "../components/brand/Illustration";
 import { Page } from "../components/layout/Page";
@@ -15,14 +16,9 @@ export class ErrorBoundary extends Component<
         <main className="py-8">
           <Page width="narrow" className="text-center">
             <Illustration name="error-generic" size="lg" />
-            <h1 className="text-2xl font-semibold">Something went wrong</h1>
+            <h1 className="text-h2 font-semibold">Something went wrong</h1>
             <p className="my-4">Reload the page to try again.</p>
-            <button
-              className="text-primary underline"
-              onClick={() => location.reload()}
-            >
-              Reload
-            </button>
+            <Button onClick={() => location.reload()}>Reload</Button>
           </Page>
         </main>
       );

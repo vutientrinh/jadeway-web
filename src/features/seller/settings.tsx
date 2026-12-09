@@ -1,4 +1,5 @@
 import { ImagePlus } from "lucide-react";
+import { Textarea } from "../../components/ui/textarea";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "../../components/layout/Page";
@@ -68,19 +69,25 @@ function ImageField({
             <ImagePlus size={20} aria-hidden="true" />
           </span>
         )}
-        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
-          {value ? `Replace ${name}` : `Upload ${name}`}
-          <input
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void pick(file);
-              e.target.value = "";
-            }}
-          />
-        </label>
+        <Button
+          asChild
+          variant="secondary"
+          className="cursor-pointer has-[:focus-visible]:border-ring has-[:focus-visible]:[box-shadow:var(--focus-ring)]"
+        >
+          <label>
+            {value ? `Replace ${name}` : `Upload ${name}`}
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void pick(file);
+                e.target.value = "";
+              }}
+            />
+          </label>
+        </Button>
         {value && (
           <Button
             variant="ghost"
@@ -142,12 +149,11 @@ function SettingsForm({ initial }: { initial: SellerSettings }) {
             max: DESCRIPTION_MAX,
           }}
         >
-          <textarea
+          <Textarea
             required
             maxLength={DESCRIPTION_MAX}
             value={value.description ?? ""}
             onChange={(e) => update("description", e.target.value)}
-            className="min-h-28 w-full rounded-md border border-input bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
         </FormField>
         {textField("location", "Location")}

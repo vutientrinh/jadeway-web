@@ -1,6 +1,7 @@
 import { ChevronRight, Store } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ErrorState, StatusBadge } from "../../../components/shared";
+import { Button } from "../../../components/ui/button";
 import { useShopperOrders } from "../../commerce/api";
 import type { ShopperOrder, ShopperOrderTab } from "../../commerce/types";
 import { Pager } from "../components/Pager";
@@ -20,11 +21,6 @@ const ORDER_TABS: { value: ShopperOrderTab | undefined; label: string }[] = [
   { value: "CANCELLED", label: "Cancelled" },
 ];
 
-const primaryClass =
-  "inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50";
-const secondaryClass =
-  "inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted";
-
 /** One primary action per order state; everything else is on the detail page. */
 function PrimaryAction({
   order,
@@ -39,55 +35,52 @@ function PrimaryAction({
   const label = (verb: string) => `${verb}: order ${order.orderNumber}`;
   if (order.actions.includes("PAY"))
     return (
-      <Link
-        to={`/pay/${order.paymentIntentId}`}
-        aria-label={label("Pay now")}
-        className={primaryClass}
-      >
-        Pay now
-      </Link>
+      <Button asChild>
+        <Link
+          to={`/pay/${order.paymentIntentId}`}
+          aria-label={label("Pay now")}
+        >
+          Pay now
+        </Link>
+      </Button>
     );
   if (order.actions.includes("CONFIRM_RECEIVED"))
     return (
-      <Link
-        to={`${detail}#confirm`}
-        aria-label={label("Confirm received")}
-        className={primaryClass}
-      >
-        Confirm received
-      </Link>
+      <Button asChild>
+        <Link to={`${detail}#confirm`} aria-label={label("Confirm received")}>
+          Confirm received
+        </Link>
+      </Button>
     );
   if (order.actions.includes("TRACK"))
     return (
-      <Link
-        to={`${detail}#tracking`}
-        aria-label={label("Track")}
-        className={primaryClass}
-      >
-        Track
-      </Link>
+      <Button asChild>
+        <Link to={`${detail}#tracking`} aria-label={label("Track")}>
+          Track
+        </Link>
+      </Button>
     );
   if (order.returnId && order.status === "RETURN_REQUESTED")
     return (
-      <Link
-        to={`/me/returns/${order.returnId}`}
-        aria-label={label("View return")}
-        className={primaryClass}
-      >
-        View return
-      </Link>
+      <Button asChild>
+        <Link
+          to={`/me/returns/${order.returnId}`}
+          aria-label={label("View return")}
+        >
+          View return
+        </Link>
+      </Button>
     );
   if (["COMPLETED", "CANCELLED", "REFUNDED", "RETURNED"].includes(order.status))
     return (
-      <button
-        type="button"
+      <Button
         disabled={buying}
+        loading={buying}
         onClick={() => buyAgain(order.id)}
         aria-label={label("Buy again")}
-        className={primaryClass}
       >
         {buying ? "Adding…" : "Buy again"}
-      </button>
+      </Button>
     );
   return null;
 }
@@ -167,21 +160,23 @@ function OrderRow({
             <Amount amount={order.total} />
           </strong>
         </p>
-        <Link
-          to={href}
-          aria-label={`View details: order ${order.orderNumber}`}
-          className={secondaryClass}
-        >
-          View details
-        </Link>
-        {order.returnId && order.status !== "RETURN_REQUESTED" && (
+        <Button variant="secondary" asChild>
           <Link
-            to={`/me/returns/${order.returnId}`}
-            aria-label={`View return: order ${order.orderNumber}`}
-            className={secondaryClass}
+            to={href}
+            aria-label={`View details: order ${order.orderNumber}`}
           >
-            View return
+            View details
           </Link>
+        </Button>
+        {order.returnId && order.status !== "RETURN_REQUESTED" && (
+          <Button variant="secondary" asChild>
+            <Link
+              to={`/me/returns/${order.returnId}`}
+              aria-label={`View return: order ${order.orderNumber}`}
+            >
+              View return
+            </Link>
+          </Button>
         )}
         <PrimaryAction order={order} buyAgain={buyAgain} buying={buying} />
       </div>

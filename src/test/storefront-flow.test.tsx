@@ -451,9 +451,9 @@ describe("storefront flow", () => {
 describe("search URL state", () => {
   it("keeps sort, category, rating and page in the URL and clears them", async () => {
     const user = userEvent.setup();
-    const router = mount("/search?q=item");
+    const router = mount("/search?q=e");
     expect(
-      await screen.findByRole("heading", { name: "Results for “item”" }),
+      await screen.findByRole("heading", { name: "Results for “e”" }),
     ).toBeInTheDocument();
     await screen.findByRole("list", { name: "Products" }, LOAD);
 
@@ -469,7 +469,7 @@ describe("search URL state", () => {
     );
     let params = new URLSearchParams(router.state.location.search);
     expect(params.get("category")).toBe("electronics");
-    expect(params.get("q")).toBe("item");
+    expect(params.get("q")).toBe("e");
     expect(params.get("sort")).toBe("price_asc");
 
     await user.click(
@@ -489,7 +489,7 @@ describe("search URL state", () => {
     await user.click(
       within(filters).getByRole("button", { name: "Clear filters" }),
     );
-    expect(router.state.location.search).toBe("?q=item");
+    expect(router.state.location.search).toBe("?q=e");
   });
 
   it("category page is search pre-filtered by the path", async () => {

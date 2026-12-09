@@ -1,4 +1,5 @@
 import { MapPin, Store } from "lucide-react";
+import { Button } from "../../../components/ui/button";
 import { Link } from "react-router-dom";
 import type { SellerRef } from "../../commerce/types";
 import { RatingStars } from "./RatingStars";
@@ -62,12 +63,9 @@ export function SellerCard({
         )}
       </div>
       {showShopLink && (
-        <Link
-          to={`/shop/${seller.slug}`}
-          className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium text-primary hover:bg-muted"
-        >
-          View shop
-        </Link>
+        <Button variant="secondary" asChild>
+          <Link to={`/shop/${seller.slug}`}>View shop</Link>
+        </Button>
       )}
     </section>
   );

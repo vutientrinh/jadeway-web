@@ -1,8 +1,17 @@
 import * as Popover from "@radix-ui/react-popover";
-import { MoreHorizontal, type LucideIcon } from "lucide-react";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { Check, MoreHorizontal, type LucideIcon } from "lucide-react";
+import { Fragment, useRef, useState, type KeyboardEvent } from "react";
 import { Link, type To } from "react-router-dom";
 import { cn } from "../lib/utils";
+import {
+  menuDivider,
+  menuItem,
+  menuItemDestructive,
+  menuLabel,
+  menuPanel,
+} from "./menu-styles";
+import { IconButton } from "./ui/button";
+import { useThemeScope } from "./useThemeScope";
 
 export interface DropdownMenuItem {
   label: string;
@@ -11,11 +20,17 @@ export interface DropdownMenuItem {
   onSelect?: () => void;
   /** Renders the item as a router link. */
   to?: To;
+  /** A destructive item is shown last, after a divider (a divider is added automatically). */
   destructive?: boolean;
   disabled?: boolean;
+  /** Group heading shown above this item. A divider is drawn before every group after the first. */
+  group?: string;
+  /** Single choice: `true` shows a trailing check (and `role="menuitemradio"`), `false` none. */
+  checked?: boolean;
 }
 
-const ENABLED_ITEMS = '[role="menuitem"]:not([aria-disabled="true"])';
+const ENABLED_ITEMS =
+  '[role="menuitem"]:not([aria-disabled="true"]),[role="menuitemradio"]:not([aria-disabled="true"])';
 
 /**
  * Row-action overflow menu (TASK-036 G2): one "more" button opening a `role="menu"` on a Radix
@@ -39,6 +54,7 @@ export function DropdownMenu({
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const scopeRef = useThemeScope();
   const initialEdge = useRef<"first" | "last">("first");
   /** Set when we moved focus ourselves, so Radix must not move it again on close. */
   const focusHandled = useRef(false);
@@ -93,9 +109,9 @@ export function DropdownMenu({
       }}
     >
       <Popover.Trigger asChild>
-        <button
+        <IconButton
           ref={triggerRef}
-          type="button"
+          variant="secondary"
           aria-label={label}
           aria-haspopup="menu"
           onClick={(event) => {
@@ -109,21 +125,22 @@ export function DropdownMenu({
             focusHandled.current = false;
             setOpen(true);
           }}
-          className={cn(
-            "inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-input text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-            className,
-          )}
+          className={cn("pointer-coarse:size-11", className)}
         >
           <MoreHorizontal size={18} aria-hidden="true" />
-        </button>
+        </IconButton>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          ref={menuRef}
+          ref={(node) => {
+            menuRef.current = node;
+            scopeRef(node);
+          }}
+          data-menu-panel
           role="menu"
           aria-label={label}
           align={align}
-          sideOffset={4}
+          sideOffset={8}
           collisionPadding={8}
           onClick={(event) => event.stopPropagation()}
           onKeyDown={onMenuKeyDown}
@@ -135,49 +152,79 @@ export function DropdownMenu({
           onCloseAutoFocus={(event) => {
             if (focusHandled.current) event.preventDefault();
           }}
-          className="z-50 min-w-44 max-w-[min(90vw,20rem)] rounded-md border border-border bg-popover p-1 text-card-foreground shadow-[var(--elevation-2)]"
+          className={menuPanel}
         >
-          {items.map((item) => {
+          {items.map((item, index) => {
             const Icon = item.icon;
+            const previous = items[index - 1];
+            const startsGroup =
+              item.group !== undefined && item.group !== previous?.group;
+            const divider =
+              index > 0 &&
+              (startsGroup || (item.destructive && !previous?.destructive));
             const itemClass = cn(
-              "flex min-h-11 w-full items-center gap-2 rounded px-3 text-left text-sm outline-none hover:bg-muted focus:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
-              item.destructive && "text-destructive",
-              item.disabled &&
-                "cursor-not-allowed opacity-50 hover:bg-transparent",
+              menuItem,
+              item.destructive && menuItemDestructive,
             );
             const content = (
               <>
                 {Icon && <Icon size={16} aria-hidden="true" />}
-                {item.label}
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {item.checked && (
+                  <Check
+                    size={16}
+                    aria-hidden="true"
+                    className="!text-foreground"
+                  />
+                )}
+              </>
+            );
+            const role =
+              item.checked === undefined ? "menuitem" : "menuitemradio";
+            const lead = (
+              <>
+                {divider && <div role="separator" className={menuDivider} />}
+                {startsGroup && item.group && (
+                  <div role="presentation" className={menuLabel}>
+                    {item.group}
+                  </div>
+                )}
               </>
             );
             const select = () => {
               closeToTrigger();
               item.onSelect?.();
             };
-            return item.to !== undefined && !item.disabled ? (
-              <Link
-                key={item.label}
-                to={item.to}
-                role="menuitem"
-                tabIndex={-1}
-                onClick={select}
-                className={itemClass}
-              >
-                {content}
-              </Link>
-            ) : (
-              <button
-                key={item.label}
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                aria-disabled={item.disabled || undefined}
-                onClick={item.disabled ? undefined : select}
-                className={itemClass}
-              >
-                {content}
-              </button>
+            const node =
+              item.to !== undefined && !item.disabled ? (
+                <Link
+                  to={item.to}
+                  role={role}
+                  aria-checked={item.checked}
+                  tabIndex={-1}
+                  onClick={select}
+                  className={itemClass}
+                >
+                  {content}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  role={role}
+                  aria-checked={item.checked}
+                  tabIndex={-1}
+                  aria-disabled={item.disabled || undefined}
+                  onClick={item.disabled ? undefined : select}
+                  className={itemClass}
+                >
+                  {content}
+                </button>
+              );
+            return (
+              <Fragment key={item.label}>
+                {lead}
+                {node}
+              </Fragment>
             );
           })}
         </Popover.Content>

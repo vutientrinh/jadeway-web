@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Send } from "lucide-react";
+import { Button, IconButton } from "../../../components/ui/button";
+import { Textarea } from "../../../components/ui/textarea";
 import { StatusBadge } from "../../../components/shared";
 import type {
   ReturnActor,
@@ -167,14 +169,15 @@ export function PhotoGrid({
             </span>
           )}
           {onRemove && (
-            <button
-              type="button"
+            <IconButton
+              variant="secondary"
+              size="sm"
               onClick={() => onRemove(i)}
               aria-label={`Remove photo ${i + 1}`}
-              className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full border border-border bg-background text-sm shadow-sm hover:bg-muted"
+              className="absolute -right-2 -top-2 rounded-full"
             >
               <span aria-hidden="true">×</span>
-            </button>
+            </IconButton>
           )}
         </li>
       ))}
@@ -240,28 +243,28 @@ export function ReturnMessages({
           <label htmlFor="return-message" className="sr-only">
             Message
           </label>
-          <textarea
+          <Textarea
             id="return-message"
             rows={2}
             maxLength={500}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Write a message"
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           />
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
           )}
-          <button
+          <Button
             type="submit"
+            variant="secondary"
             disabled={sending || !text.trim()}
-            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-input px-4 text-sm font-medium hover:bg-muted disabled:opacity-50"
+            loading={sending}
+            leadingIcon={<Send size={16} aria-hidden="true" />}
           >
-            <Send size={16} aria-hidden="true" />
             Send message
-          </button>
+          </Button>
         </form>
       )}
     </div>

@@ -135,7 +135,7 @@ describe("commerce catalog detail data", () => {
 
     const sellerSlug = getDB().sellers[0].slug;
     const search = (await (
-      await call(`/catalog/products?q=item&sellerSlug=${sellerSlug}`)
+      await call(`/catalog/products?q=e&sellerSlug=${sellerSlug}`)
     ).json()) as { content: ProductSummary[] };
     expect(search.content.length).toBeGreaterThan(0);
     for (const product of search.content) {

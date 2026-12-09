@@ -1,4 +1,6 @@
 ﻿import { useEffect } from "react";
+import { SegmentedControl } from "../../components/ui/segmented-control";
+import { Select } from "../../components/ui/select";
 import { useQuery } from "@tanstack/react-query";
 import Big from "big.js";
 import { Link, useSearchParams } from "react-router-dom";
@@ -133,18 +135,16 @@ export default function Dashboard() {
         title="Dashboard"
         description="Payment activity for the selected period."
         action={
-          <label className="text-sm">
-            Period{" "}
-            <select
-              value={days}
-              onChange={(e) => update("days", e.target.value)}
-              className="rounded border border-border bg-background p-2"
-            >
-              <option value={7}>Last 7 days</option>
-              <option value={30}>Last 30 days</option>
-              <option value={90}>Last 90 days</option>
-            </select>
-          </label>
+          <Select
+            aria-label="Period"
+            className="w-44"
+            value={days}
+            onChange={(e) => update("days", e.target.value)}
+          >
+            <option value={7}>Last 7 days</option>
+            <option value={30}>Last 30 days</option>
+            <option value={90}>Last 90 days</option>
+          </Select>
         }
       />
       {s.totalCount === 0 ? (
@@ -206,22 +206,16 @@ export default function Dashboard() {
                   Daily activity · Last {days} days
                 </p>
               </div>
-              <div className="flex gap-1" aria-label="Chart metric">
-                {["volume", "count", "success"].map((m) => (
-                  <button
-                    key={m}
-                    aria-pressed={metric === m}
-                    onClick={() => update("metric", m)}
-                    className={`rounded px-3 py-2 text-sm ${metric === m ? "bg-muted font-semibold" : "hover:bg-muted"}`}
-                  >
-                    {m === "volume"
-                      ? "Volume"
-                      : m === "count"
-                        ? "Count"
-                        : "Success rate"}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                label="Chart metric"
+                value={metric}
+                onValueChange={(m) => update("metric", m)}
+                segments={[
+                  { value: "volume", label: "Volume" },
+                  { value: "count", label: "Count" },
+                  { value: "success", label: "Success rate" },
+                ]}
+              />
             </div>
             <svg
               viewBox="0 0 100 100"

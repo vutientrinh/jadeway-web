@@ -1,4 +1,7 @@
 import { useState, type FormEvent } from "react";
+import { Button } from "../../../components/ui/button";
+import { Field } from "../../../components/ui/field";
+import { Input } from "../../../components/ui/input";
 import { ChevronRight, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, PageHeader } from "../../../components/shared";
@@ -78,29 +81,34 @@ function CategoryForm({ mode, onDone }: { mode: Mode; onDone: () => void }) {
     >
       <h3 className="font-medium">{title}</h3>
       <div className="flex flex-wrap gap-3">
-        <label htmlFor={`${idBase}-name`} className="min-w-48 flex-1 text-sm">
-          Name
-          <input
-            id={`${idBase}-name`}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-invalid={!!errors.name}
-            aria-describedby={errors.name ? `${idBase}-name-error` : undefined}
-            className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-3"
-          />
-        </label>
-        <label htmlFor={`${idBase}-rate`} className="w-36 text-sm">
-          Commission (%)
-          <input
-            id={`${idBase}-rate`}
-            inputMode="decimal"
-            value={rate}
-            onChange={(e) => setRate(e.target.value.replace(/[^\d.]/g, ""))}
-            aria-invalid={!!errors.rate}
-            aria-describedby={errors.rate ? `${idBase}-rate-error` : undefined}
-            className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-3 tabular-nums"
-          />
-        </label>
+        <Field label="Name" className="min-w-48 flex-1">
+          {(p) => (
+            <Input
+              {...p}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              aria-invalid={!!errors.name}
+              aria-describedby={
+                errors.name ? `${idBase}-name-error` : undefined
+              }
+            />
+          )}
+        </Field>
+        <Field label="Commission (%)" className="w-36">
+          {(p) => (
+            <Input
+              {...p}
+              inputMode="decimal"
+              value={rate}
+              onChange={(e) => setRate(e.target.value.replace(/[^\d.]/g, ""))}
+              aria-invalid={!!errors.rate}
+              aria-describedby={
+                errors.rate ? `${idBase}-rate-error` : undefined
+              }
+              className="tabular-nums"
+            />
+          )}
+        </Field>
       </div>
       {errors.name && (
         <p
@@ -126,20 +134,12 @@ function CategoryForm({ mode, onDone }: { mode: Mode; onDone: () => void }) {
         </p>
       )}
       <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={pending}
-          className="min-h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
-        >
+        <Button type="submit" disabled={pending} loading={pending}>
           {pending ? "Saving…" : editing ? "Save category" : "Add category"}
-        </button>
-        <button
-          type="button"
-          onClick={onDone}
-          className="min-h-10 rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
-        >
+        </Button>
+        <Button variant="secondary" onClick={onDone}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -185,23 +185,27 @@ function CategoryNode({
           <span className="w-28 text-right text-sm tabular-nums">
             {category.commissionRatePercent}% commission
           </span>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setMode({ kind: "edit", category })}
             aria-label={`Edit ${category.name}`}
-            className="inline-flex min-h-9 items-center gap-1 rounded-sm px-2 text-sm text-primary hover:bg-muted"
+            className="text-primary"
+            leadingIcon={<Pencil size={14} aria-hidden="true" />}
           >
-            <Pencil size={14} aria-hidden="true" /> Edit
-          </button>
+            Edit
+          </Button>
           {depth === 0 && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => setMode({ kind: "add", parent: category })}
               aria-label={`Add sub-category to ${category.name}`}
-              className="inline-flex min-h-9 items-center gap-1 rounded-sm px-2 text-sm text-primary hover:bg-muted"
+              className="text-primary"
+              leadingIcon={<Plus size={14} aria-hidden="true" />}
             >
-              <Plus size={14} aria-hidden="true" /> Add child
-            </button>
+              Add child
+            </Button>
           )}
         </div>
       )}
@@ -238,13 +242,12 @@ export default function CategoriesPage() {
         title="Categories"
         description="Two-level category tree. Commission applies to products in the category unless the seller has its own rate."
         action={
-          <button
-            type="button"
+          <Button
             onClick={() => setMode({ kind: "add", parent: null })}
-            className="inline-flex min-h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
+            leadingIcon={<Plus size={16} aria-hidden="true" />}
           >
-            <Plus size={16} aria-hidden="true" /> New category
-          </button>
+            New category
+          </Button>
         }
       />
       <section className="border-t border-border pt-4">
@@ -261,7 +264,7 @@ export default function CategoriesPage() {
             {Array.from({ length: 6 }, (_, i) => (
               <div
                 key={i}
-                className="h-10 rounded bg-muted motion-safe:animate-pulse"
+                className="h-10 rounded-sm bg-muted motion-safe:animate-pulse"
               />
             ))}
           </div>

@@ -1,17 +1,18 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Checkbox } from "../components/ui/checkbox";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Globe2, Palette, UserRound, Database } from "lucide-react";
 import { Button } from "../components/ui/button";
+import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
+import { Select } from "../components/ui/select";
 import { ConfirmDialog, PageHeader } from "../components/shared";
 import { applyTheme, getTheme, type Theme } from "./theme";
 import { useOptionalAuth } from "../features/banking/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { BankingSettingsPanel } from "../features/banking/AdminBanking";
 import { pageTitle } from "../config/brand";
-const selectClass =
-  "w-full rounded-md border border-border bg-background px-3 py-2 text-sm";
 export default function DemoSettings() {
   const client = useQueryClient();
   const auth = useOptionalAuth();
@@ -93,10 +94,8 @@ export default function DemoSettings() {
             </div>
           </div>
           <div className="grid max-w-xl gap-4 sm:grid-cols-2">
-            <label className="text-sm font-medium">
-              Theme
-              <select
-                className={`${selectClass} mt-1`}
+            <Field label="Theme">
+              <Select
                 value={theme}
                 onChange={(e) => {
                   const next = e.target.value as Theme;
@@ -107,12 +106,10 @@ export default function DemoSettings() {
                 <option value="system">System</option>
                 <option value="light">Light</option>
                 <option value="dark">Dark</option>
-              </select>
-            </label>
-            <label className="text-sm font-medium">
-              Density
-              <select
-                className={`${selectClass} mt-1`}
+              </Select>
+            </Field>
+            <Field label="Density">
+              <Select
                 value={density}
                 onChange={(e) => {
                   setDensity(e.target.value);
@@ -122,8 +119,8 @@ export default function DemoSettings() {
               >
                 <option value="comfortable">Comfortable</option>
                 <option value="compact">Compact</option>
-              </select>
-            </label>
+              </Select>
+            </Field>
           </div>
         </section>
         <section className="border-t border-border bg-background p-6">
@@ -138,10 +135,8 @@ export default function DemoSettings() {
               </p>
             </div>
           </div>
-          <label className="block max-w-xs text-sm font-medium">
-            Locale
-            <select
-              className={`${selectClass} mt-1`}
+          <Field label="Locale">
+            <Select
               value={locale}
               onChange={(e) => {
                 setLocale(e.target.value);
@@ -150,8 +145,8 @@ export default function DemoSettings() {
             >
               <option value="en-US">English (United States)</option>
               <option value="vi-VN">Vietnamese (Vietnam)</option>
-            </select>
-          </label>
+            </Select>
+          </Field>
           <p className="mt-2 text-xs text-muted-foreground">
             Example:{" "}
             {new Intl.NumberFormat(locale, {
@@ -179,20 +174,18 @@ export default function DemoSettings() {
             Set VITE_MOCK=0 and restart Vite to use the backend.
           </p>
           {import.meta.env.DEV && (
-            <label className="my-4 flex items-center gap-3 text-sm">
-              <input
-                type="checkbox"
-                checked={errors}
-                onChange={(e) => {
-                  setErrors(e.target.checked);
-                  localStorage.setItem(
-                    "payment-demo-errors",
-                    String(e.target.checked),
-                  );
-                }}
-              />
-              Simulate errors (about 10%)
-            </label>
+            <Checkbox
+              className="my-4"
+              label="Simulate errors (about 10%)"
+              checked={errors}
+              onChange={(e) => {
+                setErrors(e.target.checked);
+                localStorage.setItem(
+                  "payment-demo-errors",
+                  String(e.target.checked),
+                );
+              }}
+            />
           )}
           <Button onClick={() => setOpen(true)}>Reset demo data</Button>
           <ConfirmDialog

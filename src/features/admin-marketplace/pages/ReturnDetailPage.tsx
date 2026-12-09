@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "../../../components/ui/button";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError } from "../../banking/client";
@@ -54,8 +55,8 @@ export default function ReturnDetailPage() {
     return (
       <div role="status" className="space-y-3">
         <span className="sr-only">Loading return</span>
-        <div className="h-8 w-1/3 rounded bg-muted motion-safe:animate-pulse" />
-        <div className="h-60 rounded bg-muted motion-safe:animate-pulse" />
+        <div className="h-8 w-1/3 rounded-sm bg-muted motion-safe:animate-pulse" />
+        <div className="h-60 rounded-sm bg-muted motion-safe:animate-pulse" />
       </div>
     );
   const r = ret.data;
@@ -89,20 +90,15 @@ export default function ReturnDetailPage() {
             <ReturnStatusBadge status={r.status} />
             {disputed && canWrite && (
               <>
-                <button
-                  type="button"
-                  onClick={() => setOutcome("REFUND")}
-                  className="min-h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
-                >
+                <Button onClick={() => setOutcome("REFUND")}>
                   Refund buyer
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="secondary"
                   onClick={() => setOutcome("RELEASE")}
-                  className="min-h-10 rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
                 >
                   Release to seller
-                </button>
+                </Button>
               </>
             )}
           </div>

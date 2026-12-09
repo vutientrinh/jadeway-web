@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Button } from "../../components/ui/button";
 import { Link } from "react-router-dom";
 import { Page } from "../../components/layout/Page";
 import { Illustration } from "../../components/brand/Illustration";
@@ -80,14 +81,13 @@ export default function NotificationsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-h1 font-bold tracking-[-0.015em]">Notifications</h1>
         {unread > 0 && (
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             disabled={markRead.isPending}
             onClick={() => markRead.mutate({ all: true })}
-            className="min-h-11 rounded px-3 text-sm font-medium text-primary hover:bg-muted"
           >
             Mark all read
-          </button>
+          </Button>
         )}
       </div>
       {list.isPending ? (
@@ -95,20 +95,20 @@ export default function NotificationsPage() {
           {[0, 1, 2, 3].map((row) => (
             <div
               key={row}
-              className="my-2 h-14 animate-pulse rounded bg-muted"
+              className="my-2 h-14 animate-pulse rounded-sm bg-muted"
             />
           ))}
         </div>
       ) : list.isError ? (
         <div role="alert" className="mt-6">
           <p className="text-muted-foreground">Couldn’t load notifications.</p>
-          <button
-            type="button"
+          <Button
+            variant="soft"
+            className="mt-2"
             onClick={() => void list.refetch()}
-            className="mt-2 min-h-11 font-medium text-primary"
           >
             Retry
-          </button>
+          </Button>
         </div>
       ) : items.length === 0 ? (
         <div className="mt-8 text-center">

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BadgeCheck, Star } from "lucide-react";
 import type { ProductReview, RatingBreakdown } from "../../commerce/types";
+import { Button } from "../../../components/ui/button";
 import { formatOrderDate } from "../lib";
 import { RatingStars } from "./RatingStars";
 import { type } from "../type";
@@ -48,7 +49,7 @@ export function ProductReviews({
         <div className="grid gap-8 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
           <div className="space-y-3">
             <p className="flex items-baseline gap-2">
-              <span className="text-4xl font-semibold tabular-nums">
+              <span className="text-h1 font-semibold tabular-nums">
                 {rating}
               </span>
               <span className="text-sm text-muted-foreground">out of 5</span>
@@ -123,16 +124,16 @@ export function ProductReviews({
                   ))}
                 </ul>
                 {sorted.length > FIRST_PAGE && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
                     aria-expanded={expanded}
                     onClick={() => setExpanded((v) => !v)}
-                    className="mt-3 inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium hover:bg-muted"
+                    className="mt-3"
                   >
                     {expanded
                       ? "Show fewer reviews"
                       : `Show all ${sorted.length} reviews`}
-                  </button>
+                  </Button>
                 )}
               </>
             )}

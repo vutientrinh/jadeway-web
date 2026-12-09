@@ -1,4 +1,5 @@
 import { humanLabel } from "../lib/labels";
+import { Textarea } from "./ui/textarea";
 import { getStatusPresentation, statusStyles, type StatusTone } from "./status";
 export { PageHeader } from "./layout/Page";
 import { useState, type ReactNode } from "react";
@@ -18,7 +19,7 @@ import { formatMoney } from "../lib/money";
 import { Illustration } from "./brand/Illustration";
 import type { IllustrationName } from "./brand/illustrations";
 import { Link, type To } from "react-router-dom";
-import { Button } from "./ui/button";
+import { Button, IconButton } from "./ui/button";
 import {
   Dialog,
   DialogContent,
@@ -204,12 +205,11 @@ export function ConfirmDialog({
               label={reason.label}
               required={reason.required}
             >
-              <textarea
+              <Textarea
                 rows={3}
                 value={text}
                 placeholder={reason.placeholder}
                 onChange={(e) => setText(e.target.value)}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               />
             </FormField>
           </div>
@@ -327,7 +327,7 @@ export function StatCard({
   const body = (
     <>
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
+      <p className="mt-2 text-h2 font-semibold tabular-nums">{value}</p>
       {trend && (
         <p
           className={`mt-1 inline-flex items-center gap-1 text-xs font-medium ${trend.direction === "up" ? "text-success" : trend.direction === "down" ? "text-destructive" : "text-muted-foreground"}`}
@@ -357,9 +357,9 @@ export function StatCard({
 export function CopyButton({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <button
+    <IconButton
       aria-label="Copy to clipboard"
-      className="rounded p-2 hover:bg-muted"
+      size="sm"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value);
@@ -371,7 +371,7 @@ export function CopyButton({ value }: { value: string }) {
       }}
     >
       {copied ? <Check size={16} /> : <Copy size={16} />}
-    </button>
+    </IconButton>
   );
 }
 export function KeyValueList({

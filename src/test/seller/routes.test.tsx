@@ -396,7 +396,7 @@ describe("seller routes", () => {
     expect(await screen.findByText(/No results match/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(
-      await screen.findByRole("link", { name: "Electronics item 1" }),
+      await screen.findByRole("link", { name: "Nova X5 Smartphone 128 GB" }),
     ).toBeInTheDocument();
   });
   it("saves an onboarding step with the submit button", async () => {

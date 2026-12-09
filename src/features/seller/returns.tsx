@@ -1,4 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
+import { Textarea } from "../../components/ui/textarea";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { DataTable } from "../../components/DataTable";
@@ -278,12 +279,11 @@ function Messages({ ret }: { ret: SellerReturnDetail }) {
           <label htmlFor="return-message" className="text-sm font-medium">
             Message the buyer
           </label>
-          <textarea
+          <Textarea
             id="return-message"
             rows={2}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
           <Button
             type="submit"
@@ -376,7 +376,7 @@ export function ReturnDetailPage() {
                           size={72}
                         />
                       ) : (
-                        <span className="inline-block rounded border border-border px-2 py-1 text-xs">
+                        <span className="inline-block rounded-sm border border-border px-2 py-1 text-xs">
                           {p}
                         </span>
                       )}

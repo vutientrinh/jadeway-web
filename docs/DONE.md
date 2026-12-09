@@ -16,8 +16,9 @@
 | Seller alignment (TASK-036) | Seller portal UI alignment and bug fixes |
 | UX cleanup (TASK-037) | Account Security / Address tabs, admin Ctrl K hint, theme popup |
 | Help, legal, notifications (TASK-039) | `/help`, legal pages, footer links, `/notifications`, shopper 404 |
+| Controls v3 (TASK-047..049) | Shared `Button`/`IconButton`/fields/`SegmentedControl` with sliding pill, menus that follow their trigger's theme, soft focus shadow, table rows open on click; every screen migrated, lint rule bans hand-made controls; `/dev/controls` preview; real mock product names; refund validation hotfix |
 | Returns (TASK-040) | Returns and disputes for shopper (W-21/22), seller (S-08) and admin (A-16); contract in `docs/product/api/p3-returns.md` |
 
-Tests: 341 green (45 files), run 2026-12-05. Lint and build were clean at the last Lead gate.
+Tests: 364 green (48 files), run 2026-12-09. Lint (0 warnings), tsc and build clean.
 
 Note: on the board TASK-039 and TASK-040 still read IN_PROGRESS, but their work is merged (PR #3).

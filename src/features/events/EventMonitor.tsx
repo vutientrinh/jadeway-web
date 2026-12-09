@@ -1,4 +1,9 @@
 import { humanLabel } from "../../lib/labels";
+import { Checkbox } from "../../components/ui/checkbox";
+import { QueueTabs } from "../../components/QueueTabs";
+import { Select } from "../../components/ui/select";
+import { Field } from "../../components/ui/field";
+import { Button } from "../../components/ui/button";
 import { pageTitle } from "../../config/brand";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -116,52 +121,47 @@ export default function EventMonitor() {
         title="Event monitor"
         description="Inspect outbox delivery and retries."
         action={
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={refresh}
-              onChange={(e) => setRefresh(e.target.checked)}
-            />
-            Auto-refresh
-          </label>
+          <Checkbox
+            label="Auto-refresh"
+            checked={refresh}
+            onChange={(e) => setRefresh(e.target.checked)}
+          />
         }
       />
       <section className="border-t border-border bg-background p-5">
-        <div className="sticky top-0 z-20 mb-4 flex flex-wrap gap-2 bg-background py-2">
-          {["", "PENDING", "PUBLISHED", "FAILED"].map((s, i) => (
-            <button
-              key={s}
-              aria-pressed={status === s}
-              onClick={() => update("status", s)}
-              className={`rounded px-3 py-2 text-sm ${status === s ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
-            >
-              {s ? humanLabel(s) : "All"}
-              {i > 0 && counts.data ? ` (${counts.data[i - 1]})` : ""}
-            </button>
-          ))}
+        <div className="sticky top-0 z-20 mb-4 bg-background py-2">
+          <QueueTabs
+            label="Event status"
+            noun="event"
+            activeKey={status}
+            onSelect={(s) => update("status", s)}
+            tabs={["", "PENDING", "PUBLISHED", "FAILED"].map((s, i) => ({
+              key: s,
+              label: s ? humanLabel(s) : "All",
+              count: i > 0 && counts.data ? counts.data[i - 1] : undefined,
+            }))}
+          />
         </div>
         {counts.isError && (
           <p role="status" className="mb-3 text-sm text-destructive">
             Status counts unavailable.{" "}
-            <button className="underline" onClick={() => void counts.refetch()}>
+            <Button variant="link" onClick={() => void counts.refetch()}>
               Retry counts
-            </button>
+            </Button>
           </p>
         )}
-        <label className="mb-4 block max-w-xs text-sm">
-          Event type
-          <select
+        <Field label="Event type" className="mb-4 max-w-xs">
+          <Select
             value={eventType}
             onChange={(e) => update("eventType", e.target.value)}
-            className="ml-2 rounded border border-border bg-background p-2"
           >
             <option value="">All types</option>
             <option value="payment.requested.v1">payment.requested.v1</option>
             <option value="payment.status-changed.v1">
               payment.status-changed.v1
             </option>
-          </select>
-        </label>
+          </Select>
+        </Field>
         <DataTable
           searchable={false}
           data={query.data?.content ?? []}

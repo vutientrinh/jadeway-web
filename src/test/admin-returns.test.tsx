@@ -103,8 +103,8 @@ describe("A-16 returns", () => {
       await screen.findByText(target.returnNumber, undefined, LOAD),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Disputed" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
+      "aria-current",
+      "page",
     );
     await user.click(screen.getByRole("button", { name: "Refunded" }));
     await waitFor(() =>

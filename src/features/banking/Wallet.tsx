@@ -30,6 +30,9 @@ import type {
   Transfer,
   Wallet,
 } from "./types";
+import { Field } from "../../components/ui/field";
+import { Input } from "../../components/ui/input";
+import { Select } from "../../components/ui/select";
 import { OtpChallenge } from "./OtpChallenge";
 import { useAuth } from "./AuthContext";
 import { useBalanceVisibility } from "./useBalanceVisibility";
@@ -44,16 +47,17 @@ function AmountInput({
   onChange: (v: string) => void;
 }) {
   return (
-    <label className="block text-sm">
-      Amount (VND)
-      <input
+    <Field label="Amount (VND)">
+      <Input
         required
         inputMode="numeric"
+        fieldSize="lg"
         value={value.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
-        className="mt-1 w-full rounded border border-border bg-background p-3 text-lg tabular-nums"
+        className="text-right text-lg tabular-nums"
+        trailing="₫"
       />
-    </label>
+    </Field>
   );
 }
 function Failure({ error, retry }: { error: unknown; retry: () => void }) {
@@ -243,7 +247,7 @@ export function WalletHome() {
     if (wallet.error instanceof ApiError && wallet.error.status === 404)
       return (
         <div>
-          <h1 className="text-2xl font-semibold">Wallet</h1>
+          <h1 className="text-h2 font-semibold">Wallet</h1>
           <p className="my-4">Verify your identity to open a wallet.</p>
           <Link to="/me/verify" className="text-primary">
             Verify identity
@@ -263,28 +267,29 @@ export function WalletHome() {
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Wallet</h1>
+          <h1 className="text-h2 font-semibold">Wallet</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Verified · Tier {w.kycTier}
             {w.status === "FROZEN" ? " · Frozen" : ""}
           </p>
         </div>
-        <button
+        <Button
+          variant="ghost"
           aria-label={visible ? "Hide balance" : "Show balance"}
-          className="flex min-h-11 items-center gap-2 rounded px-3 text-primary hover:bg-muted"
+          className="text-primary"
           aria-pressed={visible}
           onClick={() => setVisible(!visible)}
+          leadingIcon={visible ? <EyeOff size={18} /> : <Eye size={18} />}
         >
-          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
           <span>{visible ? "Hide balance" : "Show balance"}</span>
-        </button>
+        </Button>
       </div>
       <section
         aria-label="Wallet balances"
         className="my-6 border-y border-border py-6"
       >
         <p className="text-sm text-muted-foreground">Available balance</p>
-        <p className="mt-2 text-4xl font-semibold tracking-tight">
+        <p className="mt-2 text-display font-semibold tracking-tight">
           {visible ? (
             <Money amount={w.availableBalance} size="display" />
           ) : (
@@ -378,7 +383,7 @@ export function TopUpForm() {
   }
   return (
     <div className="max-w-xl">
-      <h1 className="text-2xl font-semibold">Top up</h1>
+      <h1 className="text-h2 font-semibold">Top up</h1>
       <p className="mt-2 text-muted-foreground">VietQR · Fee 0 ₫</p>
       <form onSubmit={(e) => void submit(e)} className="mt-6 space-y-4">
         <AmountInput
@@ -390,17 +395,16 @@ export function TopUpForm() {
         />
         <div className="flex flex-wrap gap-2">
           {["100000", "200000", "500000"].map((v) => (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               key={v}
-              className="rounded border border-border p-2"
               onClick={() => {
                 setAmount(v);
                 key.current = crypto.randomUUID();
               }}
             >
               <Money amount={v} />
-            </button>
+            </Button>
           ))}
         </div>
         {error && (
@@ -437,22 +441,23 @@ export function TopUpStatus() {
     seconds = Math.max(0, Math.ceil((Date.parse(t.expiresAt) - clock) / 1000));
   return (
     <div>
-      <h1 className="text-2xl font-semibold">Top-up status</h1>
+      <h1 className="text-h2 font-semibold">Top-up status</h1>
       <div className="mt-5">
         <StatusBadge status={t.status} />
       </div>
-      <p className="mt-4 text-3xl font-semibold">
+      <p className="mt-4 text-h1 font-semibold">
         <Money amount={t.amount} />
       </p>
       <p className="mt-4">
         Reference: <strong>{t.reference}</strong>
       </p>
-      <button
+      <Button
+        variant="link"
+        className="mt-2"
         onClick={() => void navigator.clipboard.writeText(t.reference)}
-        className="mt-2 text-primary"
       >
         Copy reference
-      </button>
+      </Button>
       {t.status === "PENDING" && (
         <QrCode payload={t.qrPayload} label={`Top-up QR for ${t.reference}`} />
       )}
@@ -540,7 +545,7 @@ export function Statement() {
   return (
     <div>
       <div className="flex flex-wrap justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Statement</h1>
+        <h1 className="text-h2 font-semibold">Statement</h1>
         <Button
           onClick={() => void csv()}
           disabled={exporting || !query.data?.totalElements}
@@ -555,22 +560,18 @@ export function Statement() {
       )}
       <div className="my-5 flex flex-wrap gap-3">
         {["from", "to"].map((k) => (
-          <label key={k} className="text-sm">
-            {k === "from" ? "From" : "To"}
-            <input
+          <Field key={k} label={k === "from" ? "From" : "To"}>
+            <Input
               type="date"
               value={params.get(k) ?? ""}
               onChange={(e) => update(k, e.target.value)}
-              className="ml-2 rounded border border-border bg-background p-2"
             />
-          </label>
+          </Field>
         ))}
-        <label className="text-sm">
-          Type{" "}
-          <select
+        <Field label="Type">
+          <Select
             value={params.get("type") ?? ""}
             onChange={(e) => update("type", e.target.value)}
-            className="rounded border border-border bg-background p-2"
           >
             <option value="">All</option>
             {[
@@ -585,20 +586,18 @@ export function Statement() {
                 {x.replaceAll("_", " ")}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          Direction{" "}
-          <select
+          </Select>
+        </Field>
+        <Field label="Direction">
+          <Select
             value={params.get("direction") ?? ""}
             onChange={(e) => update("direction", e.target.value)}
-            className="rounded border border-border bg-background p-2"
           >
             <option value="">All</option>
             <option value="IN">Incoming</option>
             <option value="OUT">Outgoing</option>
-          </select>
-        </label>
+          </Select>
+        </Field>
       </div>
       {query.isLoading ? (
         <p role="status">Loading statement…</p>
@@ -635,12 +634,12 @@ export function Statement() {
           ["from", "to", "type", "direction"].some((key) => params.has(key)) ? (
             <p className="py-6">
               No transactions match these filters.{" "}
-              <button
-                className="text-primary underline"
+              <Button
+                variant="link"
                 onClick={() => setParams(new URLSearchParams())}
               >
                 Clear filters
-              </button>
+              </Button>
             </p>
           ) : (
             <Transactions items={query.data?.content ?? []} />
@@ -690,9 +689,9 @@ export function TransactionDetail() {
       <Link to="/wallet/statement" className="text-primary">
         ← Statement
       </Link>
-      <h1 className="mt-5 text-2xl font-semibold">{transactionTitle(t)}</h1>
+      <h1 className="mt-5 text-h2 font-semibold">{transactionTitle(t)}</h1>
       <p
-        className={`mt-4 text-3xl ${t.direction === "IN" ? "text-status-completed" : "text-destructive"}`}
+        className={`mt-4 text-h1 ${t.direction === "IN" ? "text-status-completed" : "text-destructive"}`}
       >
         {t.direction === "IN" ? "+" : "−"}
         <Money amount={t.amount} />
@@ -754,8 +753,8 @@ export function Receipt() {
       {tx.status === "COMPLETED" && (
         <Illustration name="success-transfer" size="md" className="mt-4" />
       )}
-      <h1 className="mt-5 text-2xl font-semibold">Transfer receipt</h1>
-      <p className="mt-4 text-3xl font-semibold">
+      <h1 className="mt-5 text-h2 font-semibold">Transfer receipt</h1>
+      <p className="mt-4 text-h1 font-semibold">
         <Money amount={tx.amount} />
       </p>
       <p className="mt-3">
@@ -834,7 +833,7 @@ export function MyQr() {
     : "";
   return (
     <div>
-      <h1 className="text-2xl font-semibold">My QR</h1>
+      <h1 className="text-h2 font-semibold">My QR</h1>
       {q.isLoading ? (
         <p>Loading…</p>
       ) : q.isError ? (
@@ -847,15 +846,13 @@ export function MyQr() {
               value={amount}
               onChange={(value) => setAmount(value)}
             />
-            <label className="block text-sm">
-              Note (optional)
-              <input
+            <Field label="Note (optional)">
+              <Input
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
                 maxLength={120}
-                className="mt-1 w-full rounded border border-border bg-background p-3"
               />
-            </label>
+            </Field>
           </div>
           <QrCode payload={payload} label="My wallet payment QR code" />
           {amount && (
@@ -963,7 +960,7 @@ export function Send() {
   }
   return (
     <div className="max-w-xl">
-      <h1 className="text-2xl font-semibold">Send money</h1>
+      <h1 className="text-h2 font-semibold">Send money</h1>
       <ol
         aria-label="Transfer progress"
         className="my-5 grid grid-cols-3 gap-2"
@@ -980,14 +977,9 @@ export function Send() {
       </ol>
       {step === 1 ? (
         <>
-          <label className="block text-sm">
-            Recipient phone
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="mt-1 min-h-11 w-full rounded border border-border bg-background p-3 text-base"
-            />
-          </label>
+          <Field label="Recipient phone">
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} />
+          </Field>
           <Button className="mt-3" onClick={() => lookup.mutate()}>
             Find recipient
           </Button>
@@ -1006,8 +998,9 @@ export function Send() {
               <ul className="mt-2 divide-y divide-border">
                 {contacts.data.map((c) => (
                   <li key={c.userId}>
-                    <button
-                      className="flex min-h-12 w-full items-center justify-between gap-3 py-2 text-left hover:bg-muted"
+                    <Button
+                      variant="ghost"
+                      className="h-auto min-h-12 w-full justify-between gap-3 py-2 text-left font-normal"
                       onClick={() => {
                         key.current = crypto.randomUUID();
                         setRecipient(c);
@@ -1018,7 +1011,7 @@ export function Send() {
                       <span className="text-sm text-muted-foreground">
                         {c.maskedPhone}
                       </span>
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -1041,7 +1034,7 @@ export function Send() {
         </>
       ) : step === 2 ? (
         <>
-          <p className="mb-4 rounded bg-muted p-3 text-sm">
+          <p className="mb-4 rounded-sm bg-muted p-3 text-sm">
             Sending to <strong>{recipient?.maskedName}</strong> ·{" "}
             {recipient?.maskedPhone}
           </p>
@@ -1057,17 +1050,16 @@ export function Send() {
             aria-label="Amount presets"
           >
             {["50000", "100000", "200000", "500000"].map((value) => (
-              <button
+              <Button
                 key={value}
-                type="button"
+                variant="secondary"
                 onClick={() => {
                   setAmount(value);
                   key.current = crypto.randomUUID();
                 }}
-                className="min-h-11 rounded border border-border px-3 text-sm hover:bg-muted"
               >
                 <Money amount={value} />
-              </button>
+              </Button>
             ))}
           </div>
           <p className="mt-2 text-sm">
@@ -1082,17 +1074,15 @@ export function Send() {
               />
             )}
           </p>
-          <label className="mt-4 block text-sm">
-            Note
-            <input
+          <Field label="Note" className="mt-4">
+            <Input
               value={note}
               onChange={(e) => {
                 setNote(e.target.value);
                 key.current = crypto.randomUUID();
               }}
-              className="mt-1 min-h-11 w-full rounded border border-border bg-background p-3 text-base"
             />
-          </label>
+          </Field>
           <Button className="mt-4" onClick={() => setStep(3)}>
             Review transfer
           </Button>
@@ -1156,12 +1146,13 @@ export function Send() {
         </>
       )}
       {step > 1 && !pending && (
-        <button
-          className="mt-4 block text-primary"
+        <Button
+          variant="ghost"
+          className="mt-4"
           onClick={() => setStep(step - 1)}
         >
           Back
-        </button>
+        </Button>
       )}
       {error && (
         <p role="alert" className="mt-4 text-destructive">

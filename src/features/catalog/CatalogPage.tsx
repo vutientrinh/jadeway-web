@@ -7,7 +7,6 @@ import {
   List,
   PackageOpen,
   Plus,
-  Search,
   UsersRound,
   Pencil,
   Trash2,
@@ -23,7 +22,9 @@ import {
   Money,
   PageHeader,
 } from "../../components/shared";
-import { Button } from "../../components/ui/button";
+import { Button, IconButton } from "../../components/ui/button";
+import { SearchInput } from "../../components/ui/search-input";
+import { SegmentedControl } from "../../components/ui/segmented-control";
 import { EntitySheet } from "./EntitySheet";
 
 export default function CatalogPage({
@@ -159,28 +160,28 @@ export default function CatalogPage({
     enableHiding: false,
     cell: ({ row }) => (
       <div className="flex gap-1">
-        <button
-          type="button"
+        <IconButton
+          size="sm"
           aria-label={`Edit ${customer ? "customer" : "product"}`}
           onClick={(e) => {
             e.stopPropagation();
             edit(row.original);
           }}
-          className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="text-muted-foreground"
         >
           <Pencil size={16} />
-        </button>
-        <button
-          type="button"
+        </IconButton>
+        <IconButton
+          size="sm"
           aria-label={customer ? "Delete customer" : "Deactivate product"}
           onClick={(e) => {
             e.stopPropagation();
             setDeleting(row.original);
           }}
-          className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-destructive"
+          className="text-muted-foreground hover:text-destructive"
         >
           <Trash2 size={16} />
-        </button>
+        </IconButton>
       </div>
     ),
   });
@@ -221,41 +222,34 @@ export default function CatalogPage({
             </p>
           </div>
           {!customer && (
-            <div className="flex rounded-md border border-border p-1">
-              <button
-                aria-label="List view"
-                aria-pressed={!grid}
-                onClick={() => setGrid(false)}
-                className={`rounded p-2 ${!grid ? "bg-muted text-primary" : "text-muted-foreground"}`}
-              >
-                <List size={17} />
-              </button>
-              <button
-                aria-label="Grid view"
-                aria-pressed={grid}
-                onClick={() => setGrid(true)}
-                className={`rounded p-2 ${grid ? "bg-muted text-primary" : "text-muted-foreground"}`}
-              >
-                <Grid2X2 size={17} />
-              </button>
-            </div>
+            <SegmentedControl
+              label="View"
+              value={grid ? "grid" : "list"}
+              onValueChange={(v) => setGrid(v === "grid")}
+              segments={[
+                {
+                  value: "list",
+                  label: <List size={17} aria-hidden="true" />,
+                  accessibleName: "List view",
+                },
+                {
+                  value: "grid",
+                  label: <Grid2X2 size={17} aria-hidden="true" />,
+                  accessibleName: "Grid view",
+                },
+              ]}
+            />
           )}
         </div>
         {grid && !customer ? (
           <>
-            <label className="relative block max-w-sm">
-              <Search
-                size={16}
-                className="absolute left-3 top-3 text-muted-foreground"
-              />
-              <input
-                aria-label="Search products"
-                value={q}
-                onChange={(e) => update("q", e.target.value)}
-                placeholder="Search products"
-                className="w-full rounded-md border border-border bg-background py-2 pl-9 pr-3 text-sm"
-              />
-            </label>
+            <SearchInput
+              aria-label="Search products"
+              value={q}
+              onValueChange={(v) => update("q", v)}
+              placeholder="Search products"
+              className="max-w-sm"
+            />
             <div className="mt-5">
               {query.isLoading ? (
                 <div
@@ -292,20 +286,20 @@ export default function CatalogPage({
                             <PackageOpen size={20} />
                           </span>
                           <div className="flex">
-                            <button
+                            <IconButton
+                              size="sm"
                               aria-label="Edit product"
                               onClick={() => edit(p)}
-                              className="rounded p-2 hover:bg-muted"
                             >
                               <Pencil size={16} />
-                            </button>
-                            <button
+                            </IconButton>
+                            <IconButton
+                              size="sm"
                               aria-label="Deactivate product"
                               onClick={() => setDeleting(p)}
-                              className="rounded p-2 hover:bg-muted"
                             >
                               <Trash2 size={16} />
-                            </button>
+                            </IconButton>
                           </div>
                         </div>
                         <h3 className="mt-4 font-semibold">{p.productName}</h3>

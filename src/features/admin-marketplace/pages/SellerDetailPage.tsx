@@ -1,4 +1,7 @@
 import { useState, type FormEvent } from "react";
+import { Button } from "../../../components/ui/button";
+import { Field } from "../../../components/ui/field";
+import { Input } from "../../../components/ui/input";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError } from "../../banking/client";
@@ -40,27 +43,29 @@ function CommissionEditor({ seller }: { seller: AdminSellerDetail }) {
   const next = normalizeRate(value);
   return (
     <form onSubmit={submit} noValidate className="space-y-2">
-      <label htmlFor="commission" className="block text-sm font-medium">
-        Commission rate (%)
-      </label>
-      <div className="flex flex-wrap items-start gap-2">
-        <input
-          id="commission"
-          inputMode="decimal"
-          value={value}
-          onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, ""))}
-          aria-invalid={!!error}
-          aria-describedby={error ? "commission-error" : "commission-hint"}
-          className="min-h-10 w-28 rounded-md border border-input bg-background px-3 tabular-nums"
-        />
-        <button
-          type="submit"
-          disabled={save.isPending || next === seller.commissionRatePercent}
-          className="min-h-10 rounded-md border border-input px-4 text-sm font-medium text-primary hover:bg-muted disabled:opacity-50"
-        >
-          Update commission
-        </button>
-      </div>
+      <Field label="Commission rate (%)">
+        {(p) => (
+          <div className="flex flex-wrap items-start gap-2">
+            <Input
+              {...p}
+              inputMode="decimal"
+              value={value}
+              onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, ""))}
+              aria-invalid={!!error}
+              aria-describedby={error ? "commission-error" : "commission-hint"}
+              className="w-28 tabular-nums"
+            />
+            <Button
+              type="submit"
+              variant="secondary"
+              disabled={save.isPending || next === seller.commissionRatePercent}
+              className="text-primary"
+            >
+              Update commission
+            </Button>
+          </div>
+        )}
+      </Field>
       {error ? (
         <p
           id="commission-error"
@@ -148,8 +153,8 @@ export default function SellerDetailPage() {
     return (
       <div role="status" className="space-y-3">
         <span className="sr-only">Loading seller</span>
-        <div className="h-8 w-1/3 rounded bg-muted motion-safe:animate-pulse" />
-        <div className="h-40 rounded bg-muted motion-safe:animate-pulse" />
+        <div className="h-8 w-1/3 rounded-sm bg-muted motion-safe:animate-pulse" />
+        <div className="h-40 rounded-sm bg-muted motion-safe:animate-pulse" />
       </div>
     );
   const s = seller.data;
@@ -178,40 +183,28 @@ export default function SellerDetailPage() {
           <div className="flex flex-wrap items-center gap-2">
             <SellerStatusBadge status={s.status} />
             {canReview && (
-              <button
-                type="button"
-                onClick={() => setConfirm("approve")}
-                className="min-h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
-              >
+              <Button onClick={() => setConfirm("approve")}>
                 Approve seller
-              </button>
+              </Button>
             )}
             {s.status === "UNDER_REVIEW" && (
-              <button
-                type="button"
-                onClick={() => setDialog("reject")}
-                className="min-h-10 rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
-              >
+              <Button variant="secondary" onClick={() => setDialog("reject")}>
                 Reject
-              </button>
+              </Button>
             )}
             {s.status === "APPROVED" && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                className="text-destructive"
                 onClick={() => setDialog("suspend")}
-                className="min-h-10 rounded-md border border-input px-4 text-sm font-medium text-destructive hover:bg-muted"
               >
                 Suspend shop
-              </button>
+              </Button>
             )}
             {s.status === "SUSPENDED" && (
-              <button
-                type="button"
-                onClick={() => setConfirm("reinstate")}
-                className="min-h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
-              >
+              <Button onClick={() => setConfirm("reinstate")}>
                 Reinstate shop
-              </button>
+              </Button>
             )}
           </div>
         }

@@ -85,3 +85,15 @@ describe("AppShell search shortcut", () => {
     );
   });
 });
+
+describe("AppShell navigation labels", () => {
+  it("tells the two customer lists apart: Customers (workspace) and Shoppers (marketplace)", () => {
+    renderShell();
+    const nav = screen.getAllByRole("navigation")[0];
+    const labels = Array.from(nav.querySelectorAll("a")).map((a) =>
+      a.textContent?.trim(),
+    );
+    expect(labels.filter((l) => l === "Customers")).toHaveLength(1);
+    expect(labels).toContain("Shoppers");
+  });
+});

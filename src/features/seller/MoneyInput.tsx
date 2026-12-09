@@ -42,27 +42,20 @@ export function MoneyInput({
   }, [shown]);
 
   return (
-    <span className="relative block">
-      <Input
-        {...props}
-        ref={ref}
-        inputMode="numeric"
-        value={shown}
-        onChange={(event) => {
-          const { value: next, selectionStart } = event.target;
-          digitsBeforeCaret.current = next
-            .slice(0, selectionStart ?? next.length)
-            .replace(/\D/g, "").length;
-          onValueChange(next.replace(/\D/g, "").replace(/^0+(?=\d)/, ""));
-        }}
-        className={cn("min-h-11 pr-7 text-right tabular-nums", className)}
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
-      >
-        ₫
-      </span>
-    </span>
+    <Input
+      {...props}
+      ref={ref}
+      inputMode="numeric"
+      value={shown}
+      trailing="₫"
+      onChange={(event) => {
+        const { value: next, selectionStart } = event.target;
+        digitsBeforeCaret.current = next
+          .slice(0, selectionStart ?? next.length)
+          .replace(/\D/g, "").length;
+        onValueChange(next.replace(/\D/g, "").replace(/^0+(?=\d)/, ""));
+      }}
+      className={cn("text-right tabular-nums", className)}
+    />
   );
 }
