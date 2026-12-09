@@ -318,8 +318,6 @@ export function refundEscrowToWallet(
   const db = get();
   const anchor = refs.returnId ?? refs.intentId ?? refs.sellerOrderId;
   const reference = `RETURN-REFUND:${anchor}`;
-  if (db.journals.some((journal) => journal.reference === reference))
-    return { ok: true, journalRef: reference };
   // the commerce mock may still hold a `phone:<number>` owner id
   const owner = db.users.find(
     (candidate) =>
@@ -329,6 +327,9 @@ export function refundEscrowToWallet(
     return { ok: false, reason: "Shopper wallet not found." };
   if (!amount(value))
     return { ok: false, reason: "Enter a positive whole VND amount." };
+  // idempotent: validate owner and amount first, then replay by reference
+  if (db.journals.some((journal) => journal.reference === reference))
+    return { ok: true, journalRef: reference };
   userId = owner.id;
   const journal = post(db, reference, [
     { account: "2030", debit: value, credit: "0" },

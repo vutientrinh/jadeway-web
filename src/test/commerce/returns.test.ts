@@ -458,7 +458,7 @@ describe("return state machine", () => {
 
 describe("payment port refund", () => {
   it("refunds a positive amount and refuses a zero or fractional amount", async () => {
-    const ok = await paymentPort.refund("user", "125000", {
+    const ok = await paymentPort.refund("phone:0900000001", "125000", {
       returnId: "r1",
       sellerOrderId: "o1",
     });
@@ -466,7 +466,7 @@ describe("payment port refund", () => {
     for (const amount of ["0", "10.5", "-5"])
       expect(
         (
-          await paymentPort.refund("user", amount, {
+          await paymentPort.refund("phone:0900000001", amount, {
             returnId: "r1",
             sellerOrderId: "o1",
           })
