@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { IconButton } from "../../../components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ProductSummary } from "../../commerce/types";
 import { scrollStripClass } from "../lib";
@@ -27,18 +28,17 @@ export function DealsCarousel({
       behavior: reduce ? "auto" : "smooth",
     });
   };
-  const button =
-    "hidden h-11 w-11 place-items-center rounded-full border border-border bg-card hover:bg-muted sm:grid";
+  const button = "hidden rounded-full sm:inline-flex";
   return (
     <div className="flex items-center gap-2">
-      <button
-        type="button"
+      <IconButton
+        variant="secondary"
         aria-label={`Scroll ${label} back`}
         onClick={() => scroll(-1)}
         className={button}
       >
         <ChevronLeft size={18} aria-hidden="true" />
-      </button>
+      </IconButton>
       <div
         ref={strip}
         className={`-mx-4 min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto scroll-px-4 px-4 pb-1 sm:mx-0 sm:scroll-px-0 sm:px-0 ${scrollStripClass}`}
@@ -49,14 +49,14 @@ export function DealsCarousel({
           className="flex gap-3 sm:gap-4 [&>li]:w-[58%] [&>li]:shrink-0 [&>li]:snap-start sm:[&>li]:w-52 xl:[&>li]:w-56"
         />
       </div>
-      <button
-        type="button"
+      <IconButton
+        variant="secondary"
         aria-label={`Scroll ${label} forward`}
         onClick={() => scroll(1)}
         className={button}
       >
         <ChevronRight size={18} aria-hidden="true" />
-      </button>
+      </IconButton>
     </div>
   );
 }

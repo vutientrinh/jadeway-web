@@ -137,7 +137,7 @@ export default function PaymentDetail() {
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="border-t border-border bg-background p-6 lg:col-span-2">
           <p className="text-sm text-muted-foreground">Amount</p>
-          <p className="mt-2 text-3xl font-semibold">
+          <p className="mt-2 text-h1 font-semibold">
             <Money amount={p.amount} currency={p.currency} />
           </p>
           <ol

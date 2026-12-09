@@ -1,4 +1,5 @@
 import { forwardRef } from "react";
+import { Button, IconButton } from "../../components/ui/button";
 import { Link } from "react-router-dom";
 import { Bell, X } from "lucide-react";
 import {
@@ -27,8 +28,7 @@ function Badge({ count }: { count: number }) {
   );
 }
 
-const bellClass =
-  "relative grid size-11 shrink-0 place-items-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
+const bellClass = "size-11 px-0";
 
 /** Desktop bell: toggles the popover. */
 export const BellButton = forwardRef<
@@ -38,9 +38,8 @@ export const BellButton = forwardRef<
   const unread = useUnreadCount();
   const count = unread.data?.count ?? 0;
   return (
-    <button
+    <IconButton
       ref={ref}
-      type="button"
       aria-label={bellLabel(count)}
       aria-expanded={expanded}
       aria-controls="shopper-notifications-popover"
@@ -49,7 +48,7 @@ export const BellButton = forwardRef<
     >
       <Bell size={19} aria-hidden="true" />
       <Badge count={count} />
-    </button>
+    </IconButton>
   );
 });
 
@@ -58,15 +57,20 @@ export function BellLink({ active }: { active: boolean }) {
   const unread = useUnreadCount();
   const count = unread.data?.count ?? 0;
   return (
-    <Link
-      to="/notifications"
-      aria-label={bellLabel(count)}
-      aria-current={active ? "page" : undefined}
+    <Button
+      asChild
+      variant="ghost"
       className={`${bellClass} ml-auto ${active ? "text-primary" : ""}`}
     >
-      <Bell size={19} aria-hidden="true" />
-      <Badge count={count} />
-    </Link>
+      <Link
+        to="/notifications"
+        aria-label={bellLabel(count)}
+        aria-current={active ? "page" : undefined}
+      >
+        <Bell size={19} aria-hidden="true" />
+        <Badge count={count} />
+      </Link>
+    </Button>
   );
 }
 
@@ -95,23 +99,23 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
         <h2 className="font-semibold">Notifications</h2>
         <div className="flex items-center gap-1">
           {unreadCount > 0 && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-primary"
               disabled={markRead.isPending}
               onClick={() => markRead.mutate({ all: true })}
-              className="min-h-9 rounded px-2 text-sm font-medium text-primary hover:bg-muted"
             >
               Mark all read
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
+          <IconButton
             aria-label="Close notifications"
+            size="sm"
             onClick={onClose}
-            className="grid size-9 place-items-center rounded hover:bg-muted"
           >
             <X size={17} aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
       </div>
       {list.isPending ? (
@@ -119,20 +123,21 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
           {[0, 1, 2].map((row) => (
             <div
               key={row}
-              className="my-2 h-10 animate-pulse rounded bg-muted"
+              className="my-2 h-10 animate-pulse rounded-sm bg-muted"
             />
           ))}
         </div>
       ) : list.isError ? (
         <div className="mt-3 text-sm">
           <p className="text-muted-foreground">Couldn’t load notifications.</p>
-          <button
-            type="button"
+          <Button
+            variant="soft"
+            size="sm"
+            className="mt-2"
             onClick={() => void list.refetch()}
-            className="mt-1 min-h-11 text-sm font-medium text-primary"
           >
             Retry
-          </button>
+          </Button>
         </div>
       ) : items.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">
@@ -148,7 +153,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
                   if (!item.readAt) markRead.mutate({ ids: [item.id] });
                   onClose();
                 }}
-                className="flex min-h-11 items-start gap-2 rounded py-2 text-sm hover:bg-muted"
+                className="flex min-h-11 items-start gap-2 rounded-sm py-2 text-sm hover:bg-muted"
               >
                 <span
                   aria-hidden="true"

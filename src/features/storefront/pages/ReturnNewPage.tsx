@@ -1,9 +1,15 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { ArrowLeft, ImagePlus } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError } from "../../banking/client";
 import { ErrorState, FormField } from "../../../components/shared";
+import { Button } from "../../../components/ui/button";
+import { Checkbox } from "../../../components/ui/checkbox";
+import { Input } from "../../../components/ui/input";
+import { Radio } from "../../../components/ui/radio";
+import { Select } from "../../../components/ui/select";
+import { Textarea } from "../../../components/ui/textarea";
 import {
   useCreateReturn,
   useReturnable,
@@ -21,8 +27,6 @@ import { type } from "../type";
 
 const MAX_PHOTOS = 5;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
-const control =
-  "w-full rounded-md border border-input bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 const readFile = (file: File) =>
   new Promise<string>((resolve, reject) => {
@@ -45,6 +49,7 @@ export default function ReturnNewPage() {
   const [comment, setComment] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [photoError, setPhotoError] = useState<string>();
+  const fileInput = useRef<HTMLInputElement>(null);
   const [refundTo, setRefundTo] = useState<ReturnRefundTo>("WALLET");
   const [errors, setErrors] = useState<{ items?: string; reason?: string }>({});
   const [submitError, setSubmitError] = useState<string>();
@@ -92,12 +97,9 @@ export default function ReturnNewPage() {
         <p role="status" className="text-muted-foreground">
           {info.reason ?? "This order is not eligible for a return."}
         </p>
-        <Link
-          to={backTo}
-          className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
-        >
-          Back to the order
-        </Link>
+        <Button asChild>
+          <Link to={backTo}>Back to the order</Link>
+        </Button>
       </div>
     );
 
@@ -211,15 +213,14 @@ export default function ReturnNewPage() {
                     key={item.orderItemId}
                     className="grid grid-cols-[auto_56px_minmax(0,1fr)] items-center gap-3 p-3 text-sm sm:grid-cols-[auto_72px_minmax(0,1fr)_auto]"
                   >
-                    <input
+                    <Checkbox
                       id={checkId}
-                      type="checkbox"
+                      aria-label={item.name}
                       disabled={unavailable}
                       checked={qty > 0}
                       onChange={(e) =>
                         setQuantity(item.orderItemId, e.target.checked ? 1 : 0)
                       }
-                      className="h-5 w-5 accent-[var(--primary)]"
                     />
                     <img
                       src={item.imageUrl}
@@ -276,13 +277,12 @@ export default function ReturnNewPage() {
               required
               error={errors.reason}
             >
-              <select
+              <Select
                 value={reason}
                 onChange={(e) => {
                   setReason(e.target.value as ReturnReason);
                   setErrors((er) => ({ ...er, reason: undefined }));
                 }}
-                className={control}
               >
                 <option value="">Choose a reason</option>
                 {REASONS.map((r) => (
@@ -290,16 +290,15 @@ export default function ReturnNewPage() {
                     {REASON_LABEL[r]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </FormField>
             <FormField id="return-comment" label="Details (optional)">
-              <textarea
+              <Textarea
                 rows={4}
                 maxLength={500}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 placeholder="What is wrong with the item?"
-                className={control}
               />
             </FormField>
             <div>
@@ -313,18 +312,25 @@ export default function ReturnNewPage() {
                 }
               />
               {photos.length < MAX_PHOTOS && (
-                <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-input px-4 text-sm font-medium hover:bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
-                  <ImagePlus size={16} aria-hidden="true" />
-                  Add photos
-                  <input
+                <>
+                  <Button
+                    variant="secondary"
+                    className="mt-2"
+                    onClick={() => fileInput.current?.click()}
+                    leadingIcon={<ImagePlus size={16} aria-hidden="true" />}
+                  >
+                    Add photos
+                  </Button>
+                  <Input
+                    ref={fileInput}
                     type="file"
                     accept="image/*"
                     multiple
                     aria-labelledby="photos-label"
                     onChange={(e) => void addPhotos(e)}
-                    className="sr-only"
+                    className="hidden"
                   />
-                </label>
+                </>
               )}
               {photoError && (
                 <p role="alert" className="mt-2 text-sm text-destructive">
@@ -350,23 +356,20 @@ export default function ReturnNewPage() {
                 ],
               ] as const
             ).map(([value, label, help]) => (
-              <label
+              <Radio
                 key={value}
-                className="flex min-h-11 items-start gap-3 py-2 text-sm"
-              >
-                <input
-                  type="radio"
-                  name="refund-to"
-                  value={value}
-                  checked={refundTo === value}
-                  onChange={() => setRefundTo(value)}
-                  className="mt-0.5 h-4 w-4 accent-[var(--primary)]"
-                />
-                <span>
-                  <span className="block font-medium">{label}</span>
-                  <span className="block text-muted-foreground">{help}</span>
-                </span>
-              </label>
+                name="refund-to"
+                value={value}
+                checked={refundTo === value}
+                onChange={() => setRefundTo(value)}
+                className="w-full items-start py-2 [&>input]:mt-0.5"
+                label={
+                  <span>
+                    <span className="block font-medium">{label}</span>
+                    <span className="block text-muted-foreground">{help}</span>
+                  </span>
+                }
+              />
             ))}
           </fieldset>
         </div>
@@ -400,13 +403,14 @@ export default function ReturnNewPage() {
               {submitError}
             </p>
           )}
-          <button
+          <Button
             type="submit"
             disabled={create.isPending}
-            className="min-h-11 w-full rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+            loading={create.isPending}
+            className="w-full"
           >
             {create.isPending ? "Sending…" : "Send return request"}
-          </button>
+          </Button>
         </aside>
       </div>
     </form>

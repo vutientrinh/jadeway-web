@@ -1,8 +1,8 @@
-import { CircleAlert, Clock, Search, TriangleAlert, X } from "lucide-react";
+import { CircleAlert, Clock, TriangleAlert } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { EmptyState, StatusBadge } from "../../components/shared";
 import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
+import { SearchInput } from "../../components/ui/search-input";
 import {
   CONFIRM_SLA_MS,
   deadlineText,
@@ -30,30 +30,13 @@ export function SearchField({ label }: { label: string }) {
     setParams(p, { replace: true });
   };
   return (
-    <div className="relative w-full max-w-sm">
-      <Search
-        size={16}
-        aria-hidden="true"
-        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-      />
-      <Input
-        aria-label={label}
-        placeholder={label}
-        value={value}
-        onChange={(e) => update(e.target.value)}
-        className="min-h-11 pl-9 pr-11 text-sm"
-      />
-      {value && (
-        <button
-          type="button"
-          aria-label="Clear search"
-          onClick={() => update("")}
-          className="absolute right-0 top-0 grid size-11 place-items-center rounded-md hover:bg-muted"
-        >
-          <X size={16} aria-hidden="true" />
-        </button>
-      )}
-    </div>
+    <SearchInput
+      aria-label={label}
+      placeholder={label}
+      value={value}
+      onValueChange={update}
+      wrapperClassName="w-full max-w-sm"
+    />
   );
 }
 

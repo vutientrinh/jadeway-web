@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Illustration } from "@/components/brand/Illustration";
 import type { IllustrationName } from "@/components/brand/illustrations";
+import { Button } from "@/components/ui/button";
 import { productGridClass } from "../lib";
 import { type } from "../type";
 
-const pulse = "rounded bg-muted motion-safe:animate-pulse";
+const pulse = "rounded-sm bg-muted motion-safe:animate-pulse";
 
 /** Same shape as a ProductCard grid. */
 export function ProductGridSkeleton({
@@ -91,9 +92,6 @@ function StoreEmpty({
   );
 }
 
-const primaryLink =
-  "inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90";
-
 export function EmptyCart() {
   return (
     <StoreEmpty
@@ -101,9 +99,9 @@ export function EmptyCart() {
       title="Your cart is empty"
       description="Items you add from any shop appear here, grouped by seller."
       action={
-        <Link to="/" className={primaryLink}>
-          Start shopping
-        </Link>
+        <Button asChild>
+          <Link to="/">Start shopping</Link>
+        </Button>
       }
     />
   );
@@ -122,13 +120,9 @@ export function NoResults({
       title={query ? `No products match “${query}”` : "No products match"}
       description="Try fewer filters, a wider price range or a different word."
       action={
-        <button
-          type="button"
-          onClick={onClear}
-          className="min-h-11 rounded-md border border-border px-4 text-sm font-medium text-primary hover:bg-muted"
-        >
+        <Button variant="secondary" onClick={onClear}>
           Clear filters
-        </button>
+        </Button>
       }
     />
   );
@@ -141,9 +135,9 @@ export function NoOrders({ tabLabel }: { tabLabel?: string }) {
       title={tabLabel ? `No orders in “${tabLabel}”` : "No orders yet"}
       description="Orders you place show up here with their status and tracking."
       action={
-        <Link to="/" className={primaryLink}>
-          Continue shopping
-        </Link>
+        <Button asChild>
+          <Link to="/">Continue shopping</Link>
+        </Button>
       }
     />
   );
@@ -170,9 +164,9 @@ export function StoreNotFound({
           {description}
         </p>
       )}
-      <Link to={to} className={`mt-4 ${primaryLink}`}>
-        {linkLabel}
-      </Link>
+      <Button className="mt-4" asChild>
+        <Link to={to}>{linkLabel}</Link>
+      </Button>
     </div>
   );
 }

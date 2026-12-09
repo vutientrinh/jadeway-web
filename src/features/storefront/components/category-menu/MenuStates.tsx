@@ -1,8 +1,9 @@
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
+import { Button } from "../../../../components/ui/button";
 import { cn } from "../../../../lib/utils";
 
-const pulse = "rounded bg-muted motion-safe:animate-pulse";
+const pulse = "rounded-sm bg-muted motion-safe:animate-pulse";
 
 /** "Browse all products →" (`/search`), the old category bar's "All categories" link. */
 export function BrowseAllLink({
@@ -90,13 +91,9 @@ export function ListMessage({
     <div role={error ? "alert" : "status"} className="space-y-2 p-4 text-sm">
       <p>{error ? "Couldn’t load categories." : "No categories yet."}</p>
       {error && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="min-h-11 rounded-md border border-border px-4 font-medium hover:bg-muted"
-        >
+        <Button variant="secondary" onClick={onRetry}>
           Retry
-        </button>
+        </Button>
       )}
       <div>
         <BrowseAllLink onNavigate={onNavigate} replace={replace} />

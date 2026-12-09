@@ -79,7 +79,7 @@ describe("shopper account management", () => {
     await signInWithoutDevice();
     mountAccount();
     await screen.findByRole("heading", { name: "Profile" });
-    await user.click(screen.getByRole("button", { name: "Addresses" }));
+    await user.click(screen.getByRole("radio", { name: "Addresses" }));
     await screen.findByText("No saved addresses");
 
     await user.click(
@@ -180,7 +180,7 @@ describe("shopper account management", () => {
       screen.getByRole("heading", { name: "Change password" }),
     ).toBeVisible();
     expect(
-      screen.queryByRole("button", { name: "Security" }),
+      screen.queryByRole("radio", { name: "Security" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/planned for P4/)).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain("\ufffd");

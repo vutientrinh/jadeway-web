@@ -285,12 +285,12 @@ function Wizard({ application }: { application: Application }) {
                 !STEPS.slice(0, i).every(([k]) => k in application.steps);
               return (
                 <li key={key}>
-                  <button
-                    type="button"
+                  <Button
+                    variant={step === key ? "soft" : "secondary"}
                     disabled={locked}
                     aria-current={step === key ? "step" : undefined}
                     onClick={() => setChosen(key)}
-                    className={`inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50 ${step === key ? "border-primary font-semibold" : "border-border hover:bg-muted"}`}
+                    className={step === key ? "font-semibold" : undefined}
                   >
                     {completed ? (
                       <Check
@@ -305,7 +305,7 @@ function Wizard({ application }: { application: Application }) {
                     )}
                     {label}
                     {completed && <span className="sr-only">(complete)</span>}
-                  </button>
+                  </Button>
                 </li>
               );
             })}

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { Button } from "../../../components/ui/button";
 import { ApiError } from "../../banking/client";
 import { ConfirmDialog, ErrorState } from "../../../components/shared";
 import {
@@ -202,24 +203,21 @@ export default function ReturnDetailPage() {
         {(can("CANCEL") || can("ESCALATE")) && (
           <div className="flex flex-wrap gap-2">
             {can("CANCEL") && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={() => setCancelOpen(true)}
                 disabled={cancel.isPending}
-                className="min-h-11 rounded-md border border-input px-4 text-sm font-medium hover:bg-muted disabled:opacity-50"
               >
                 Cancel return
-              </button>
+              </Button>
             )}
             {can("ESCALATE") && (
-              <button
-                type="button"
+              <Button
                 onClick={() => setEscalateOpen(true)}
                 disabled={escalate.isPending}
-                className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
               >
                 Ask support to review
-              </button>
+              </Button>
             )}
           </div>
         )}

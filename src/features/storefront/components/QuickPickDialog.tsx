@@ -10,6 +10,7 @@ import {
 import { useAddCartItem } from "../../commerce/api";
 import type { ProductDetail } from "../../commerce/types";
 import { addedToCartToast, errorMessage } from "../hooks";
+import { Button } from "../../../components/ui/button";
 import { findVariant, type VariantSelection } from "../lib";
 import { PriceTag } from "./PriceTag";
 import { QuantityStepper } from "./QuantityStepper";
@@ -132,13 +133,9 @@ function QuickPickForm({
         >
           See full details
         </Link>
-        <button
-          type="submit"
-          disabled={add.isPending}
-          className="min-h-11 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
-        >
+        <Button type="submit" disabled={add.isPending} loading={add.isPending}>
           {add.isPending ? "Adding…" : "Add to cart"}
-        </button>
+        </Button>
       </div>
     </form>
   );

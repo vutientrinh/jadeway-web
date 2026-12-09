@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { api } from "../../api/client";
 import type { Order, Payment } from "../../api/types";
 import { DataTable } from "../../components/DataTable";
@@ -15,7 +15,10 @@ import {
   StatusBadge,
   PaymentMethod,
 } from "../../components/shared";
-import { Button } from "../../components/ui/button";
+import { Button, IconButton } from "../../components/ui/button";
+import { Field } from "../../components/ui/field";
+import { Select } from "../../components/ui/select";
+import { SegmentedControl } from "../../components/ui/segmented-control";
 export default function TransactionList({
   kind,
 }: {
@@ -193,21 +196,6 @@ export default function TransactionList({
       accessorFn: (r) => r.createdAt,
       cell: ({ row }) => <RelativeTime value={row.original.createdAt} />,
     },
-    {
-      id: "actions",
-      header: "",
-      enableSorting: false,
-      cell: ({ row }) => (
-        <Link
-          className="text-primary underline"
-          onClick={(event) => event.stopPropagation()}
-          to={`/admin/${kind}/${row.original.id}`}
-          aria-label={`Open ${order ? "order" : "payment"} details`}
-        >
-          Open
-        </Link>
-      ),
-    },
   ];
   return (
     <>
@@ -228,45 +216,36 @@ export default function TransactionList({
         }
       />
       <section className="border-t border-border pt-4">
-        <div
-          className="sticky top-0 z-20 mb-5 flex flex-wrap gap-2 bg-background py-2"
-          aria-label="Status filters"
-        >
-          {(order
-            ? [
-                "",
-                "PENDING",
-                "PAYMENT_PROCESSING",
-                "PAID",
-                "PAYMENT_FAILED",
-                "REFUNDED",
-              ]
-            : ["", "PENDING", "PROCESSING", "COMPLETED", "FAILED", "REFUNDED"]
-          ).map((s) => (
-            <button
-              key={s}
-              onClick={() => update("status", s)}
-              aria-pressed={status === s}
-              className={`rounded-md px-3 py-2 text-sm ${status === s ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
-            >
-              {s ? humanLabel(s) : "All"}
-            </button>
-          ))}
+        <div className="sticky top-0 z-20 mb-5 bg-background py-2">
+          <SegmentedControl
+            label="Status filters"
+            value={status}
+            onValueChange={(s) => update("status", s)}
+            segments={(order
+              ? [
+                  "",
+                  "PENDING",
+                  "PAYMENT_PROCESSING",
+                  "PAID",
+                  "PAYMENT_FAILED",
+                  "REFUNDED",
+                ]
+              : ["", "PENDING", "PROCESSING", "COMPLETED", "FAILED", "REFUNDED"]
+            ).map((s) => ({ value: s, label: s ? humanLabel(s) : "All" }))}
+          />
         </div>
         {!order && (
-          <label className="mb-4 inline-flex items-center gap-2 text-sm">
-            Method
-            <select
+          <Field label="Method" className="mb-4 max-w-xs">
+            <Select
               value={method}
               onChange={(e) => update("method", e.target.value)}
-              className="rounded border border-border bg-background p-2"
             >
               <option value="">All methods</option>
               <option value="CARD">Card</option>
               <option value="BANK_TRANSFER">Bank transfer</option>
               <option value="EWALLET">E-wallet</option>
-            </select>
-          </label>
+            </Select>
+          </Field>
         )}
         <div
           className={
@@ -304,16 +283,17 @@ export default function TransactionList({
                 <h2 className="font-semibold">
                   {order ? "Order" : "Payment"} details
                 </h2>
-                <button
+                <IconButton
                   aria-label="Close details"
+                  size="sm"
                   onClick={() => {
                     const next = new URLSearchParams(params);
                     next.delete("selected");
                     setParams(next);
                   }}
                 >
-                  ×
-                </button>
+                  <X size={16} />
+                </IconButton>
               </div>
               <p
                 className="mt-4 truncate font-mono text-sm"
@@ -324,7 +304,7 @@ export default function TransactionList({
               <p className="mt-3">
                 <StatusBadge status={selected.status} />
               </p>
-              <p className="mt-4 text-2xl font-semibold">
+              <p className="mt-4 text-h2 font-semibold">
                 <Money
                   amount={
                     "orderAmount" in selected
@@ -343,12 +323,11 @@ export default function TransactionList({
               <p className="mt-2 text-sm text-muted-foreground">
                 <RelativeTime value={selected.createdAt} />
               </p>
-              <Link
-                className="mt-5 inline-block text-sm text-primary underline"
-                to={`/admin/${kind}/${selected.id}`}
-              >
-                Open full details
-              </Link>
+              <Button asChild variant="soft" size="sm" className="mt-5">
+                <Link to={`/admin/${kind}/${selected.id}`}>
+                  Open full details
+                </Link>
+              </Button>
               <p className="mt-4 text-xs text-muted-foreground">
                 J / K to move · Enter to open · Esc to close
               </p>

@@ -44,7 +44,7 @@ async function openSignedIn(path: string) {
 
 const location = () => screen.getByTestId("location");
 const tab = (name: string) =>
-  screen.findByRole("button", { name, pressed: true }, { timeout: 10000 });
+  screen.findByRole("radio", { name, checked: true }, { timeout: 10000 });
 
 beforeEach(() => {
   localStorage.clear();
@@ -90,7 +90,7 @@ describe("shopper account routes", () => {
       screen.queryByRole("link", { name: "Addresses" }),
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Verification" }));
+    await user.click(screen.getByRole("radio", { name: "Verification" }));
     expect(location()).toHaveTextContent("/me?tab=verification");
     await user.click(screen.getByRole("button", { name: "Browser back" }));
     expect(await tab("Addresses")).toBeVisible();

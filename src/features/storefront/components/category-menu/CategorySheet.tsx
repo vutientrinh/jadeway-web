@@ -2,6 +2,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { LayoutGrid, X } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { Button } from "../../../../components/ui/button";
 import { cn } from "../../../../lib/utils";
 import "./category-menu.css";
 import { categoryIcon } from "./categoryIcon";
@@ -137,13 +138,13 @@ export function CategorySheet({ className }: { className?: string }) {
                       const Icon = categoryIcon(category.iconName);
                       const selected = i === active;
                       return (
-                        <button
+                        <Button
                           key={category.id}
+                          variant="ghost"
                           ref={(el) => {
                             tabRefs.current[i] = el;
                           }}
                           id={tabId(i)}
-                          type="button"
                           role="tab"
                           aria-selected={selected}
                           aria-controls={panelId}
@@ -151,15 +152,15 @@ export function CategorySheet({ className }: { className?: string }) {
                           onClick={() => setActiveId(category.id)}
                           onKeyDown={(e) => onTabKeyDown(e, i)}
                           className={cn(
-                            "relative flex min-h-16 w-full flex-col items-center justify-center gap-1 px-1 py-2 text-center text-xs",
+                            "h-auto min-h-16 w-full flex-col gap-1 rounded-none px-1 py-2 text-center text-xs",
                             selected
                               ? "bg-muted font-semibold text-primary before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
-                              : "text-muted-foreground hover:bg-muted",
+                              : "text-muted-foreground",
                           )}
                         >
                           <Icon size={20} aria-hidden="true" />
                           <span className="line-clamp-2">{category.name}</span>
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>

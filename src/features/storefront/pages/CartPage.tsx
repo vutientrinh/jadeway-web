@@ -3,6 +3,8 @@ import Big from "big.js";
 import { ArrowLeft, CircleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
+import { Button } from "../../../components/ui/button";
+import { Checkbox } from "../../../components/ui/checkbox";
 import { ErrorState } from "../../../components/shared";
 import {
   useCart,
@@ -120,20 +122,14 @@ export default function CartPage() {
     ) : !selectedLines ? (
       "Select the items you want to buy now."
     ) : undefined;
-  const checkoutClass =
-    "inline-flex min-h-12 w-full items-center justify-center rounded-md bg-primary px-5 text-base font-semibold text-primary-foreground hover:opacity-90";
   const action = blocked ? (
-    <button
-      type="button"
-      disabled
-      className={`${checkoutClass} cursor-not-allowed opacity-50`}
-    >
+    <Button size="lg" disabled className="w-full">
       Check out ({selectedCount})
-    </button>
+    </Button>
   ) : (
-    <Link to="/checkout" className={checkoutClass}>
-      Check out ({selectedCount})
-    </Link>
+    <Button size="lg" asChild className="w-full">
+      <Link to="/checkout">Check out ({selectedCount})</Link>
+    </Button>
   );
 
   return (
@@ -146,18 +142,14 @@ export default function CartPage() {
             Continue shopping
           </Link>
         </div>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="h-5 w-5 accent-[var(--primary)]"
-            checked={
-              selected.length > 0 &&
-              selected.length === items.filter((i) => i.available).length
-            }
-            onChange={(e) => void toggleItems(items, e.target.checked)}
-          />
-          Select all
-        </label>
+        <Checkbox
+          label="Select all"
+          checked={
+            selected.length > 0 &&
+            selected.length === items.filter((i) => i.available).length
+          }
+          onChange={(e) => void toggleItems(items, e.target.checked)}
+        />
       </header>
       {priceChanged && (
         <div

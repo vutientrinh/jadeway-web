@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Button } from "../../../components/ui/button";
+import { Select } from "../../../components/ui/select";
 import { SlidersHorizontal, X } from "lucide-react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ErrorState } from "../../../components/shared";
@@ -129,27 +131,29 @@ export default function SearchPage() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => setFiltersOpen(true)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-3 text-sm hover:bg-muted lg:hidden"
+            className="lg:hidden"
+            leadingIcon={<SlidersHorizontal size={16} aria-hidden="true" />}
           >
-            <SlidersHorizontal size={16} aria-hidden="true" />
             Filters{filterCount ? ` (${filterCount})` : ""}
-          </button>
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground">Sort by</span>
-            <select
+          </Button>
+          <label className="flex items-center gap-2">
+            <span className="shrink-0 whitespace-nowrap text-base text-muted-foreground">
+              Sort by
+            </span>
+            <Select
               value={sort}
               onChange={(e) => apply(facets, e.target.value)}
-              className="min-h-11 rounded-md border border-input bg-background px-2 text-base"
+              wrapperClassName="w-auto"
             >
               {SORTS.map((s) => (
                 <option key={s.value} value={s.value}>
                   {s.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
       </header>
@@ -186,14 +190,14 @@ export default function SearchPage() {
         <DialogContent>
           <DialogTitle className="sr-only">Filters</DialogTitle>
           {panel("facet-sheet")}
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => setFiltersOpen(false)}
-            className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-border text-sm hover:bg-muted"
+            className="mt-4 w-full"
+            leadingIcon={<X size={16} aria-hidden="true" />}
           >
-            <X size={16} aria-hidden="true" />
             Close filters
-          </button>
+          </Button>
         </DialogContent>
       </Dialog>
     </div>

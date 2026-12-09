@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useLocation } from "react-router-dom";
 import { Page } from "../../../../components/layout/Page";
+import { Button } from "../../../../components/ui/button";
 import { cn } from "../../../../lib/utils";
 import { useMinWidth } from "../../hooks";
 import "./category-menu.css";
@@ -225,18 +226,15 @@ function MegaMenu({
   const state = open ? "open" : "closed";
   return (
     <div className={cn("shrink-0", className)}>
-      <button
+      <Button
         ref={triggerRef}
-        type="button"
+        variant="ghost"
         aria-expanded={open}
         aria-controls={shown ? panelId : undefined}
         aria-label={compact ? "Categories" : undefined}
         onClick={() => (open ? hide() : show())}
         onKeyDown={onTriggerKeyDown}
-        className={cn(
-          "inline-flex h-11 items-center rounded-md text-sm font-medium hover:bg-muted aria-expanded:bg-muted",
-          compact ? "w-11 justify-center" : "gap-2 px-3",
-        )}
+        className={cn("aria-expanded:bg-muted", compact ? "w-10 px-0" : "px-3")}
       >
         <LayoutGrid size={18} aria-hidden="true" />
         {!compact && (
@@ -252,7 +250,7 @@ function MegaMenu({
             />
           </>
         )}
-      </button>
+      </Button>
 
       {shown && (
         <div
@@ -298,11 +296,11 @@ function MegaMenu({
                         const isActive = i === active;
                         return (
                           <li key={category.id}>
-                            <button
+                            <Button
                               ref={(el) => {
                                 rowRefs.current[i] = el;
                               }}
-                              type="button"
+                              variant="ghost"
                               tabIndex={isActive ? 0 : -1}
                               aria-current={isActive ? "true" : undefined}
                               aria-controls={paneId}
@@ -314,10 +312,9 @@ function MegaMenu({
                                 window.clearTimeout(hoverTimer.current)
                               }
                               className={cn(
-                                "flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm",
-                                isActive
-                                  ? "bg-muted font-semibold text-primary"
-                                  : "hover:bg-muted",
+                                "h-auto min-h-11 w-full justify-start gap-3 px-3 text-left",
+                                isActive &&
+                                  "bg-muted font-semibold text-primary",
                               )}
                             >
                               <Icon size={18} aria-hidden="true" />
@@ -329,7 +326,7 @@ function MegaMenu({
                                 aria-hidden="true"
                                 className="text-muted-foreground"
                               />
-                            </button>
+                            </Button>
                           </li>
                         );
                       })}

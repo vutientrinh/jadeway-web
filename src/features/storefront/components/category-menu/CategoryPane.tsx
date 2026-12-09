@@ -15,7 +15,7 @@ import {
 
 type Layout = "panel" | "sheet";
 
-const pulse = "rounded bg-muted motion-safe:animate-pulse";
+const pulse = "rounded-sm bg-muted motion-safe:animate-pulse";
 const linkHover = "rounded-sm hover:text-primary hover:underline";
 
 /**

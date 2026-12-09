@@ -24,7 +24,7 @@ export function CategoryStrip({
               <NavLink
                 to={`/c/${category.slug}`}
                 className={({ isActive }) =>
-                  `flex min-h-11 w-24 flex-col items-center gap-2 rounded-md px-2 py-3 text-center text-xs hover:bg-muted ${isActive ? "bg-muted font-semibold" : ""}`
+                  `flex min-h-11 w-24 flex-col items-center gap-2 rounded-lg px-2 py-3 text-center text-xs hover:bg-muted ${isActive ? "bg-muted font-semibold" : ""}`
                 }
               >
                 <span className="grid h-10 w-10 place-items-center rounded-full bg-muted text-foreground">

@@ -27,6 +27,7 @@ import {
 } from "react-router-dom";
 import { toast, Toaster } from "sonner";
 
+import { Button } from "../components/ui/button";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { Illustration } from "../components/brand/Illustration";
 import { initializeTheme } from "./theme";
@@ -103,6 +104,9 @@ const NotificationsPage = lazy(
 const BankConsole = lazy(() => import("../features/banking/BankConsole"));
 const AdminBanking = lazy(() => import("../features/banking/AdminBanking"));
 const Page = lazy(() => import("./Page"));
+const DevControls = import.meta.env.DEV
+  ? lazy(() => import("./DevControls"))
+  : undefined;
 const DemoSettings = lazy(() => import("./DemoSettings"));
 const CatalogPage = lazy(() => import("../features/catalog/CatalogPage"));
 const CustomerDetail = lazy(
@@ -140,7 +144,7 @@ function AccessDenied() {
   return (
     <main className="py-8">
       <LayoutPage width="narrow" className="space-y-4">
-        <h1 className="text-2xl font-semibold">Access denied</h1>
+        <h1 className="text-h2 font-semibold">Access denied</h1>
         <p className="text-muted-foreground">
           Signed in as {user?.fullName ?? user?.phone ?? "Unknown user"}.
         </p>
@@ -150,14 +154,12 @@ function AccessDenied() {
             : "Sign in with a shopper account to buy."}
         </p>
         <div className="flex flex-wrap gap-3">
-          <Link
-            className="inline-flex min-h-11 items-center rounded bg-primary px-4 text-primary-foreground"
-            to={destination}
-          >
-            Go to your {area}
-          </Link>
-          <button
-            className="min-h-11 rounded border border-border px-4"
+          <Button asChild size="lg">
+            <Link to={destination}>Go to your {area}</Link>
+          </Button>
+          <Button
+            variant="secondary"
+            size="lg"
             onClick={() =>
               void signOut().finally(() =>
                 navigate("/login", { replace: true }),
@@ -165,7 +167,7 @@ function AccessDenied() {
             }
           >
             Sign out
-          </button>
+          </Button>
         </div>
       </LayoutPage>
     </main>
@@ -374,6 +376,9 @@ export function App() {
             }
           >
             <Routes>
+              {DevControls && (
+                <Route path="/dev/controls" element={<DevControls />} />
+              )}
               <Route path="/login" element={<AuthPage mode="login" />} />
               <Route path="/register" element={<AuthPage mode="register" />} />
               <Route path="/verify-otp" element={<AuthPage mode="verify" />} />

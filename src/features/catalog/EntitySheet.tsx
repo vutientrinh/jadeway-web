@@ -14,7 +14,7 @@ import {
   DialogDescription,
 } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
-import { Button } from "../../components/ui/button";
+import { Button, IconButton } from "../../components/ui/button";
 import { FormField } from "../../components/shared";
 
 const customerSchema = z.object({
@@ -159,15 +159,13 @@ export function EntitySheet({ kind, record, open, onClose }: Props) {
                 : "Add details to your product catalog."}
             </DialogDescription>
           </div>
-          <button
+          <IconButton
             aria-label="Close"
-            type="button"
             onClick={onClose}
             disabled={mutation.isPending}
-            className="rounded-md p-2 hover:bg-muted"
           >
             <X size={18} />
-          </button>
+          </IconButton>
         </div>
         <form
           onSubmit={handleSubmit((values) => mutation.mutate(values))}

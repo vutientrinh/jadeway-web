@@ -1,5 +1,6 @@
 import { MapPin, ShoppingCart, SlidersHorizontal } from "lucide-react";
 import { Link } from "react-router-dom";
+import { Button } from "../../../components/ui/button";
 import { ProductThumb } from "../../../components/ProductThumb";
 import type { ProductSummary } from "../../commerce/types";
 import { formatCount } from "../lib";
@@ -87,8 +88,9 @@ export function ProductCardView({
           </p>
           {showButton &&
             (product.inStock ? (
-              <button
-                type="button"
+              <Button
+                variant="soft"
+                className="w-full"
                 disabled={adding || !onAddToCart}
                 aria-label={
                   choose
@@ -96,7 +98,6 @@ export function ProductCardView({
                     : `Add ${product.name} to cart`
                 }
                 onClick={() => onAddToCart?.(product)}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-input text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50"
               >
                 {choose ? (
                   <SlidersHorizontal size={16} aria-hidden="true" />
@@ -104,16 +105,16 @@ export function ProductCardView({
                   <ShoppingCart size={16} aria-hidden="true" />
                 )}
                 {adding ? "Adding…" : choose ? "Choose options" : "Add to cart"}
-              </button>
+              </Button>
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="soft"
+                className="w-full"
                 disabled
                 aria-label={`${product.name} is sold out`}
-                className="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-md border border-border text-sm text-muted-foreground opacity-70"
               >
                 Sold out
-              </button>
+              </Button>
             ))}
         </div>
       </div>

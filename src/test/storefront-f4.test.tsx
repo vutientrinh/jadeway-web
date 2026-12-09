@@ -59,7 +59,7 @@ describe("search box (F4 re-check)", () => {
         </Routes>
       </MemoryRouter>,
     );
-    const box = screen.getByRole("searchbox", { name: "Search products" });
+    const box = screen.getByRole("textbox", { name: "Search products" });
     expect(box).toHaveValue("lamp");
     await user.click(screen.getByRole("link", { name: "Home" }));
     expect(box).toHaveValue("");

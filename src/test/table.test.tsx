@@ -44,7 +44,7 @@ describe("DataTable", () => {
     );
     const trigger = screen.getByRole("button", { name: "Columns" });
     await user.click(trigger);
-    await user.click(screen.getByRole("checkbox", { name: "city" }));
+    await user.click(screen.getByRole("checkbox", { name: "City" }));
     expect(screen.getByTestId("location")).toHaveTextContent("hidden=city");
     expect(screen.getByRole("dialog", { name: "Columns" })).toBeVisible();
 
@@ -52,7 +52,7 @@ describe("DataTable", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     await user.click(trigger);
-    expect(screen.getByRole("checkbox", { name: "city" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "City" })).not.toBeChecked();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await waitFor(() => expect(trigger).toHaveFocus());

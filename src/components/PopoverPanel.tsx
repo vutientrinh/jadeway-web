@@ -1,6 +1,8 @@
 import * as Popover from "@radix-ui/react-popover";
 import { useState, type ReactElement, type ReactNode } from "react";
 import { cn } from "../lib/utils";
+import { menuPanel } from "./menu-styles";
+import { useThemeScope } from "./useThemeScope";
 
 /**
  * A button that opens a small panel (TASK-037 U4): header menus, the theme chooser, the table
@@ -15,7 +17,7 @@ export function PopoverPanel({
   closeOnSelect = true,
   className,
 }: {
-  /** A `<button type="button">` with its own accessible name. */
+  /** A `Button` / `IconButton` with its own accessible name. */
   trigger: ReactElement;
   /** Accessible name of the panel. */
   label: string;
@@ -27,11 +29,14 @@ export function PopoverPanel({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const scopeRef = useThemeScope();
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>{trigger}</Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
+          ref={scopeRef}
+          data-menu-panel
           aria-label={label}
           align={align}
           sideOffset={8}
@@ -50,7 +55,8 @@ export function PopoverPanel({
               setOpen(false);
           }}
           className={cn(
-            "z-50 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-md border border-border bg-popover text-card-foreground shadow-[var(--elevation-2)]",
+            menuPanel,
+            "max-h-[var(--radix-popover-content-available-height)] overflow-y-auto",
             className,
           )}
         >

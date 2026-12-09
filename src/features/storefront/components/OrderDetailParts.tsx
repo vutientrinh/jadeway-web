@@ -1,6 +1,7 @@
 import { RotateCcw, Truck } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { Button } from "../../../components/ui/button";
 import { CopyButton } from "../../../components/shared";
 import { useAddCartItem } from "../../commerce/api";
 import type { OrderDetail } from "../../commerce/types";
@@ -104,16 +105,17 @@ export function OrderItemRow({ item }: { item: OrderLine }) {
           </span>
         </p>
         {item.variantId && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             disabled={add.isPending}
             onClick={() => void buyAgain()}
             aria-label={`Buy ${item.name} again`}
-            className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium text-primary hover:bg-muted disabled:opacity-50"
+            className="-ml-3 text-primary"
+            leadingIcon={<RotateCcw size={14} aria-hidden="true" />}
           >
-            <RotateCcw size={14} aria-hidden="true" />
             {add.isPending ? "Adding…" : "Buy again"}
-          </button>
+          </Button>
         )}
       </div>
       <p className="font-medium">
@@ -126,7 +128,7 @@ export function OrderItemRow({ item }: { item: OrderLine }) {
 
 /** Same shape as the loaded page: header, progress band, two columns. */
 export function OrderDetailSkeleton() {
-  const pulse = "rounded bg-muted motion-safe:animate-pulse";
+  const pulse = "rounded-sm bg-muted motion-safe:animate-pulse";
   return (
     <div role="status" aria-busy="true">
       <span className="sr-only">Loading order</span>

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Button } from "../../../components/ui/button";
 import { ErrorState } from "../../../components/shared";
 import { useCampaigns, useCatalogHome } from "../../commerce/api";
 import type { CatalogHome } from "../../commerce/types";
@@ -10,9 +11,6 @@ import { ProductGrid } from "../components/ProductGrid";
 import { ProductGridSkeleton } from "../components/States";
 import { discountPercent } from "../lib";
 import { type } from "../type";
-
-const primaryLink =
-  "inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90";
 
 /**
  * Hero slot (S-07, TASK-029 A3): the campaign carousel from `GET /campaigns`. Without campaigns
@@ -50,15 +48,12 @@ function Hero({ home }: { home: CatalogHome }) {
           size="lg"
         />
         <div className="flex flex-wrap gap-2">
-          <Link to={`/p/${top.slug}`} className={primaryLink}>
-            View deal
-          </Link>
-          <a
-            href="#deals-title"
-            className="inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
-          >
-            All deals
-          </a>
+          <Button asChild>
+            <Link to={`/p/${top.slug}`}>View deal</Link>
+          </Button>
+          <Button variant="secondary" asChild>
+            <a href="#deals-title">All deals</a>
+          </Button>
         </div>
       </div>
       <Link

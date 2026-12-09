@@ -85,7 +85,7 @@ export function ThemeSwitch({
             setTheme(value);
             applyTheme(value);
           }}
-          className="flex min-h-11 w-full items-center gap-3 rounded px-3 text-left text-sm hover:bg-muted aria-pressed:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+          className="flex min-h-11 w-full items-center gap-3 rounded-sm px-3 text-left text-sm hover:bg-muted aria-pressed:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
         >
           <Icon size={16} aria-hidden="true" />
           {label}

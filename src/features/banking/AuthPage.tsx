@@ -1,4 +1,7 @@
 import { useState, type FormEvent } from "react";
+import { Checkbox } from "../../components/ui/checkbox";
+import { Input } from "../../components/ui/input";
+import { Field } from "../../components/ui/field";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AuthSplitLayout } from "../../components/brand/AuthSplitLayout";
 import { Button } from "../../components/ui/button";
@@ -188,52 +191,53 @@ export default function AuthPage({
       audience={seller ? "seller" : staff || state?.staff ? "staff" : "shopper"}
     >
       <div className="mx-auto max-w-[440px]">
-        <h1 className="text-2xl font-semibold">{title}</h1>
+        <h1 className="text-h2 font-semibold">{title}</h1>
         <p className="mt-2 text-sm text-muted-foreground">Demo environment</p>
         <form onSubmit={submit} className="mt-6 space-y-4">
           {mode === "login" && (
-            <label className="block text-sm">
-              {staff ? "Staff login" : seller ? "Seller login" : "Phone"}
-              <input
+            <Field
+              label={staff ? "Staff login" : seller ? "Seller login" : "Phone"}
+            >
+              <Input
                 required
                 name="login"
+                fieldSize="lg"
                 autoComplete="username"
-                className="mt-1 w-full rounded border border-border bg-background p-3"
               />
-            </label>
+            </Field>
           )}
           {(mode === "register" ||
             (mode === "forgot" && phase === "request")) && (
-            <label className="block text-sm">
-              Phone
-              <input
+            <Field label="Phone">
+              <Input
                 required
                 name="phone"
+                fieldSize="lg"
                 inputMode="tel"
                 autoComplete="tel"
-                className="mt-1 w-full rounded border border-border bg-background p-3"
               />
-            </label>
+            </Field>
           )}
           {(mode === "login" ||
             mode === "register" ||
             (mode === "forgot" && phase === "reset")) && (
-            <label className="block text-sm">
-              {phase === "reset" ? "New password" : "Password"}
-              <input
-                required
-                minLength={mode === "login" ? 1 : 8}
-                name="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete={
-                  mode === "login" ? "current-password" : "new-password"
-                }
-                className="mt-1 w-full rounded border border-border bg-background p-3"
-              />
+            <div className="space-y-1.5">
+              <Field label={phase === "reset" ? "New password" : "Password"}>
+                <Input
+                  required
+                  minLength={mode === "login" ? 1 : 8}
+                  name="password"
+                  type="password"
+                  fieldSize="lg"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={
+                    mode === "login" ? "current-password" : "new-password"
+                  }
+                />
+              </Field>
               {mode !== "login" && <PasswordStrength value={password} />}
-            </label>
+            </div>
           )}
           {(mode === "verify" || (mode === "forgot" && phase === "reset")) &&
             (challenge ?? state?.challenge) && (
@@ -279,9 +283,7 @@ export default function AuthPage({
               </p>
             )}
           {mode === "register" && (
-            <label className="flex gap-2 text-sm">
-              <input type="checkbox" required /> I accept the demo terms.
-            </label>
+            <Checkbox required label="I accept the demo terms." />
           )}
           {error && (
             <p role="alert" className="text-sm text-destructive">

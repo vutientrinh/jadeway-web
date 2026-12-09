@@ -1,4 +1,9 @@
 ﻿import { Link } from "react-router-dom";
+import { Checkbox } from "../../components/ui/checkbox";
+import { Radio } from "../../components/ui/radio";
+import { Select } from "../../components/ui/select";
+import { Input } from "../../components/ui/input";
+import { Field } from "../../components/ui/field";
 import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, CircleX, Landmark } from "lucide-react";
@@ -37,16 +42,16 @@ function AmountField({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="block text-sm">
-      Amount (VND)
-      <input
+    <Field label="Amount (VND)">
+      <Input
         required
         inputMode="numeric"
         value={value.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}
         onChange={(event) => onChange(event.target.value.replace(/\D/g, ""))}
-        className="mt-1 min-h-11 w-full rounded border border-border bg-background p-3 text-base tabular-nums"
+        className="text-right tabular-nums"
+        trailing="₫"
       />
-    </label>
+    </Field>
   );
 }
 
@@ -224,16 +229,14 @@ export default function BankConsole({
                   create.mutate(ownerName.trim());
                 }}
               >
-                <label className="min-w-52 flex-1 text-sm">
-                  Account holder
-                  <input
+                <Field label="Account holder" className="min-w-52 flex-1">
+                  <Input
                     value={ownerName}
                     onChange={(event) => setOwnerName(event.target.value)}
                     required
                     maxLength={80}
-                    className="mt-1 min-h-11 w-full rounded border border-border bg-background p-3 text-base"
                   />
-                </label>
+                </Field>
                 <Button type="submit" disabled={create.isPending}>
                   {create.isPending ? "Creating…" : "Create account"}
                 </Button>
@@ -256,13 +259,11 @@ export default function BankConsole({
                   });
                 }}
               >
-                <label className="block text-sm">
-                  Account
-                  <select
+                <Field label="Account">
+                  <Select
                     required
                     value={depositAccount}
                     onChange={(event) => setDepositAccount(event.target.value)}
-                    className="mt-1 min-h-11 w-full rounded border border-border bg-background p-3"
                   >
                     <option value="">Select an account</option>
                     {accountList.map((account) => (
@@ -270,8 +271,8 @@ export default function BankConsole({
                         {account.accountNo} · {account.ownerName}
                       </option>
                     ))}
-                  </select>
-                </label>
+                  </Select>
+                </Field>
                 <AmountField
                   value={amount}
                   onChange={(value) => {
@@ -346,16 +347,14 @@ export default function BankConsole({
                 makeTransfer.mutate();
               }}
             >
-              <label className="text-sm">
-                From account
-                <select
+              <Field label="From account">
+                <Select
                   required
                   value={fromAccountId}
                   onChange={(event) => {
                     setFromAccountId(event.target.value);
                     key.current = crypto.randomUUID();
                   }}
-                  className="mt-1 min-h-11 w-full rounded border border-border bg-background p-3"
                 >
                   <option value="">Select a bank account</option>
                   {accountList.map((account) => (
@@ -363,40 +362,45 @@ export default function BankConsole({
                       {account.accountNo} · {account.ownerName}
                     </option>
                   ))}
-                </select>
-              </label>
+                </Select>
+              </Field>
               <fieldset className="text-sm sm:col-span-2">
                 <legend className="mb-2 font-medium">Send to</legend>
                 <div className="flex flex-wrap gap-4">
-                  <label className="flex min-h-11 items-center gap-2">
-                    <input
-                      type="radio"
-                      checked={destinationType === "reference"}
-                      onChange={() => {
-                        setDestinationType("reference");
-                        key.current = crypto.randomUUID();
-                      }}
-                    />
-                    Top-up reference
-                  </label>
-                  <label className="flex min-h-11 items-center gap-2">
-                    <input
-                      type="radio"
-                      checked={destinationType === "account"}
-                      onChange={() => {
-                        setDestinationType("account");
-                        key.current = crypto.randomUUID();
-                      }}
-                    />
-                    Bank account
-                  </label>
+                  <Radio
+                    name="destinationType"
+                    label="Top-up reference"
+                    checked={destinationType === "reference"}
+                    onChange={() => {
+                      setDestinationType("reference");
+                      key.current = crypto.randomUUID();
+                    }}
+                  />
+                  <Radio
+                    name="destinationType"
+                    label="Bank account"
+                    checked={destinationType === "account"}
+                    onChange={() => {
+                      setDestinationType("account");
+                      key.current = crypto.randomUUID();
+                    }}
+                  />
                 </div>
               </fieldset>
-              <label className="text-sm sm:col-span-2">
-                {destinationType === "reference"
-                  ? "Top-up reference"
-                  : "Destination account number"}
-                <input
+              <Field
+                className="sm:col-span-2"
+                label={
+                  destinationType === "reference"
+                    ? "Top-up reference"
+                    : "Destination account number"
+                }
+                hint={
+                  destinationType === "reference"
+                    ? "Copy this from the shopper’s pending top-up screen."
+                    : undefined
+                }
+              >
+                <Input
                   required
                   value={destination}
                   onChange={(event) => {
@@ -404,14 +408,8 @@ export default function BankConsole({
                     key.current = crypto.randomUUID();
                   }}
                   autoComplete="off"
-                  className="mt-1 min-h-11 w-full rounded border border-border bg-background p-3 text-base"
                 />
-                {destinationType === "reference" && (
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    Copy this from the shopper’s pending top-up screen.
-                  </span>
-                )}
-              </label>
+              </Field>
               <AmountField
                 value={amount}
                 onChange={(value) => {
@@ -421,17 +419,16 @@ export default function BankConsole({
               />
               <div className="flex flex-wrap items-end gap-2">
                 {["50000", "100000", "200000", "500000"].map((value) => (
-                  <button
+                  <Button
                     key={value}
-                    type="button"
+                    variant="secondary"
                     onClick={() => {
                       setAmount(value);
                       key.current = crypto.randomUUID();
                     }}
-                    className="min-h-11 rounded border border-border px-3 text-sm hover:bg-muted"
                   >
                     <Money amount={value} />
-                  </button>
+                  </Button>
                 ))}
               </div>
               <div className="sm:col-span-2">
@@ -480,9 +477,8 @@ export default function BankConsole({
                 saveConfig.mutate(displayedConfig);
               }}
             >
-              <label className="block text-sm">
-                Callback delay (seconds)
-                <input
+              <Field label="Callback delay (seconds)">
+                <Input
                   type="number"
                   min="0"
                   max="300"
@@ -495,12 +491,10 @@ export default function BankConsole({
                       delayMs: Number(event.target.value) * 1000,
                     });
                   }}
-                  className="mt-1 min-h-11 w-full rounded border border-border bg-background p-3 text-base"
                 />
-              </label>
-              <label className="block text-sm">
-                Decline rate (%)
-                <input
+              </Field>
+              <Field label="Decline rate (%)">
+                <Input
                   type="number"
                   min="0"
                   max="100"
@@ -513,23 +507,19 @@ export default function BankConsole({
                       declineRate: Number(event.target.value),
                     });
                   }}
-                  className="mt-1 min-h-11 w-full rounded border border-border bg-background p-3 text-base"
                 />
-              </label>
-              <label className="flex min-h-11 items-center gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  checked={displayedConfig.duplicateCallback}
-                  onChange={(event) => {
-                    setConfigDirty(true);
-                    setConfig({
-                      ...config,
-                      duplicateCallback: event.target.checked,
-                    });
-                  }}
-                />
-                Send duplicate callbacks
-              </label>
+              </Field>
+              <Checkbox
+                label="Send duplicate callbacks"
+                checked={displayedConfig.duplicateCallback}
+                onChange={(event) => {
+                  setConfigDirty(true);
+                  setConfig({
+                    ...config,
+                    duplicateCallback: event.target.checked,
+                  });
+                }}
+              />
               <p className="border-l-2 border-status-processing pl-3 text-sm text-muted-foreground">
                 Duplicate notifications with the same bank reference are
                 deduplicated; one top-up credit and journal entry is posted.

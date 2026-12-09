@@ -12,7 +12,7 @@ function useTitle(title: string) {
 
 function DemoNote() {
   return (
-    <p className="mt-2 inline-block rounded bg-muted px-2 py-1 text-xs text-muted-foreground">
+    <p className="mt-2 inline-block rounded-sm bg-muted px-2 py-1 text-xs text-muted-foreground">
       Demo content
     </p>
   );
@@ -98,7 +98,7 @@ export function ShopperNotFound() {
       </p>
       <Link
         to="/"
-        className="mt-6 inline-flex min-h-11 items-center rounded bg-primary px-4 text-primary-foreground"
+        className="mt-6 inline-flex min-h-11 items-center rounded-sm bg-primary px-4 text-primary-foreground"
       >
         Back to shop
       </Link>

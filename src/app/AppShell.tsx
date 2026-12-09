@@ -29,8 +29,14 @@ import { useAuth } from "../features/banking/AuthContext";
 import { adminMarketplaceNav } from "../features/admin-marketplace/routes";
 import { Page } from "../components/layout/Page";
 import { ThemeSwitch } from "../components/layout/ThemeSwitch";
+import { Button, IconButton } from "../components/ui/button";
 import { PopoverPanel } from "../components/PopoverPanel";
+import { cn } from "../lib/utils";
+import { fieldBase, fieldHeights } from "../components/ui/field-styles";
 import { Logo } from "@/components/brand/Logo";
+/** Menu-row look for `Button variant="ghost"` inside a popover panel. */
+const menuRow =
+  "h-9 w-full justify-start gap-2 px-2.5 font-normal [&_svg]:text-muted-foreground pointer-coarse:h-11";
 const breadcrumbLabels: Record<string, string> = {
   customers: "Customers",
   products: "Products",
@@ -215,13 +221,13 @@ export function AppShell() {
               </span>
             </>
           )}
-          <button
+          <IconButton
             aria-label="Toggle sidebar"
-            className="rounded p-2 hover:bg-muted"
+            size="sm"
             onClick={() => setCollapsed(!collapsed)}
           >
             <PanelLeftClose size={18} />
-          </button>
+          </IconButton>
         </div>
         {nav}
       </aside>
@@ -236,13 +242,13 @@ export function AppShell() {
       <div className="min-w-0 flex-1">
         <header className="border-b border-border bg-background">
           <Page width="wide" className="flex h-16 items-center gap-3">
-            <button
-              className="rounded p-2 md:hidden"
+            <IconButton
+              className="md:hidden"
               aria-label="Open navigation"
               onClick={() => setDrawer(true)}
             >
               <Menu size={20} />
-            </button>
+            </IconButton>
             <div className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
               Workspace /{" "}
               {location.pathname === "/admin"
@@ -261,56 +267,62 @@ export function AppShell() {
                     )
                     .join(" / ")}
             </div>
-            <button
+            <Button
+              variant="secondary"
               onClick={() => setSearch(true)}
-              className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm"
               aria-label="Search (Control or Command K)"
+              leadingIcon={<Search size={16} />}
             >
-              <Search size={16} />
               <span className="hidden sm:inline">Search</span>
-              <kbd className="hidden text-xs sm:inline">
+              <kbd className="hidden text-xs text-muted-foreground sm:inline">
                 {searchShortcutLabel()}
               </kbd>
-            </button>
+            </Button>
             <ThemeSwitch />
             <PopoverPanel
               label="User menu"
               className="w-44 p-1"
               trigger={
-                <button
-                  type="button"
+                <Button
                   aria-label="User menu"
-                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-xs font-semibold uppercase text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  size="sm"
+                  className="size-8 rounded-full px-0 text-xs font-semibold uppercase"
                 >
                   {user.slice(0, 2)}
-                </button>
+                </Button>
               }
             >
-              <button
+              <Button
                 onClick={() => navigate("/admin/profile")}
-                className="flex w-full gap-2 rounded p-2 text-sm hover:bg-muted"
+                variant="ghost"
+                size="sm"
+                className={menuRow}
               >
                 <UserRound size={16} />
                 Profile
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => navigate("/admin/settings")}
-                className="flex w-full gap-2 rounded p-2 text-sm hover:bg-muted"
+                variant="ghost"
+                size="sm"
+                className={menuRow}
               >
                 <Settings size={16} />
                 Settings
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => {
                   void auth
                     .signOut()
                     .finally(() => navigate("/admin/login", { replace: true }));
                 }}
-                className="flex w-full gap-2 rounded p-2 text-sm hover:bg-muted"
+                variant="ghost"
+                size="sm"
+                className={menuRow}
               >
                 <LogOut size={16} />
                 Sign out
-              </button>
+              </Button>
             </PopoverPanel>
           </Page>
         </header>
@@ -333,7 +345,7 @@ export function AppShell() {
               }}
               placeholder="Search pages or records"
               aria-label="Search pages or records"
-              className="my-4 w-full rounded border border-border bg-background p-2"
+              className={cn(fieldBase, fieldHeights.md, "my-4")}
             />
             <Command.List className="max-h-80 overflow-auto text-sm">
               <Command.Group heading="Pages" className="text-muted-foreground">
@@ -347,7 +359,7 @@ export function AppShell() {
                       key={to}
                       value={label}
                       onSelect={() => go(to)}
-                      className="flex cursor-pointer items-center gap-3 rounded px-3 py-2 text-foreground data-[selected=true]:bg-muted"
+                      className="flex cursor-pointer items-center gap-3 rounded-sm px-3 py-2 text-foreground data-[selected=true]:bg-muted"
                     >
                       <Icon size={16} />
                       {label}
@@ -364,7 +376,7 @@ export function AppShell() {
                       key={x.to}
                       value={x.to}
                       onSelect={() => go(x.to)}
-                      className="flex cursor-pointer items-center gap-3 rounded px-3 py-2 text-foreground data-[selected=true]:bg-muted"
+                      className="flex cursor-pointer items-center gap-3 rounded-sm px-3 py-2 text-foreground data-[selected=true]:bg-muted"
                     >
                       <Search size={16} />
                       {x.label}
@@ -389,7 +401,7 @@ export function AppShell() {
                       key={x.to}
                       value={x.label}
                       onSelect={() => go(x.to)}
-                      className="flex cursor-pointer items-center gap-3 rounded px-3 py-2 text-foreground data-[selected=true]:bg-muted"
+                      className="flex cursor-pointer items-center gap-3 rounded-sm px-3 py-2 text-foreground data-[selected=true]:bg-muted"
                     >
                       <Plus size={16} aria-hidden="true" />
                       {x.label}
@@ -407,7 +419,7 @@ export function AppShell() {
                     applyTheme(next);
                     setSearch(false);
                   }}
-                  className="flex cursor-pointer items-center gap-3 rounded px-3 py-2 text-foreground data-[selected=true]:bg-muted"
+                  className="flex cursor-pointer items-center gap-3 rounded-sm px-3 py-2 text-foreground data-[selected=true]:bg-muted"
                 >
                   <SunMoon size={16} />
                   Toggle theme

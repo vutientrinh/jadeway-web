@@ -46,7 +46,7 @@ describe("QueueTabs", () => {
     );
     const active = screen.getByRole("button", { name: "New (1 order)" });
     expect(active).toHaveAttribute("aria-current", "page");
-    expect(active.className).toContain("border-primary");
+    expect(active.className).toContain("text-foreground");
     const other = screen.getByRole("button", { name: "All (3 orders)" });
     expect(other).not.toHaveAttribute("aria-current");
     await userEvent.setup().click(other);
@@ -77,7 +77,7 @@ describe("ProductThumb", () => {
     const img = screen.getByAltText("Lamp");
     expect(img.className).toContain("opacity-50");
     expect(screen.getByTestId("product-thumb").className).toContain(
-      "rounded-[14px]",
+      "rounded-lg",
     );
     img.dispatchEvent(new Event("error"));
     rerender(<ProductThumb src="/x.png" alt="Lamp" soldOut />);
@@ -261,7 +261,7 @@ describe("FormField", () => {
 });
 
 describe("Select, Checkbox, Switch", () => {
-  it("select uses the input border token", () => {
+  it("select uses the field border token", () => {
     render(
       <Select aria-label="Status">
         <option>A</option>
@@ -269,7 +269,7 @@ describe("Select, Checkbox, Switch", () => {
     );
     expect(
       screen.getByRole("combobox", { name: "Status" }).className,
-    ).toContain("border-input");
+    ).toContain("border-field-border");
   });
   it("checkbox toggles from its label", async () => {
     const user = userEvent.setup();

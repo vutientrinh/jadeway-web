@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Minus, Plus } from "lucide-react";
+import { IconButton } from "../../../components/ui/button";
+import { Input } from "../../../components/ui/input";
 import { clamp } from "../lib";
 
 /** Quantity between `min` (default 1) and `max` (stock). Typed values are clamped on blur/Enter. */
@@ -38,21 +40,20 @@ export function QuantityStepper({
     <div
       role="group"
       aria-label={label}
-      className="inline-flex items-stretch rounded-md border border-border bg-card"
+      className="inline-flex items-center gap-1"
     >
-      <button
-        type="button"
+      <IconButton
+        variant="secondary"
         aria-label={`Decrease ${lowered}`}
         disabled={disabled || value <= min}
         onClick={() => step(-1)}
-        className="grid h-11 w-11 place-items-center rounded-l-md hover:bg-muted disabled:opacity-40"
       >
         <Minus size={16} aria-hidden="true" />
-      </button>
+      </IconButton>
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
-      <input
+      <Input
         id={id}
         inputMode="numeric"
         pattern="[0-9]*"
@@ -68,20 +69,19 @@ export function QuantityStepper({
             commit();
           }
         }}
-        className="w-12 border-x border-border bg-transparent text-center text-sm tabular-nums"
+        className="w-14 px-1 text-center tabular-nums"
       />
       <span id={`${id}-hint`} className="sr-only">
         From {min} to {upper}
       </span>
-      <button
-        type="button"
+      <IconButton
+        variant="secondary"
         aria-label={`Increase ${lowered}`}
         disabled={disabled || value >= upper}
         onClick={() => step(1)}
-        className="grid h-11 w-11 place-items-center rounded-r-md hover:bg-muted disabled:opacity-40"
       >
         <Plus size={16} aria-hidden="true" />
-      </button>
+      </IconButton>
     </div>
   );
 }

@@ -1,4 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { IconButton } from "../../../components/ui/button";
+import { Checkbox } from "../../../components/ui/checkbox";
+import { Field } from "../../../components/ui/field";
+import { Input } from "../../../components/ui/input";
+import { Select } from "../../../components/ui/select";
 import type { ColumnDef } from "@tanstack/react-table";
 import { TriangleAlert } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -181,8 +186,6 @@ export default function OrdersPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [wide, rows, selected, selectedId, params, setParams, navigate]);
 
-  const select =
-    "min-h-10 rounded-md border border-input bg-background px-2 text-sm";
   return (
     <>
       <PageHeader
@@ -197,10 +200,8 @@ export default function OrdersPage() {
           onChange={(v) => update("status", v)}
         />
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-sm">
-            <span className="block text-muted-foreground">Seller</span>
-            <select
-              className={select}
+          <Field label="Seller" className="w-48">
+            <Select
               value={get("sellerSlug")}
               onChange={(e) => update("sellerSlug", e.target.value)}
             >
@@ -210,49 +211,39 @@ export default function OrdersPage() {
                   {s.name}
                 </option>
               ))}
-            </select>
-          </label>
-          <label className="text-sm">
-            <span className="block text-muted-foreground">Payment method</span>
-            <select
-              className={select}
+            </Select>
+          </Field>
+          <Field label="Payment method" className="w-44">
+            <Select
               value={get("paymentMethod")}
               onChange={(e) => update("paymentMethod", e.target.value)}
             >
               <option value="">All methods</option>
               <option value="WALLET">Wallet</option>
               <option value="VIETQR">VietQR</option>
-            </select>
-          </label>
-          <label className="text-sm">
-            <span className="block text-muted-foreground">From</span>
-            <input
+            </Select>
+          </Field>
+          <Field label="From" className="w-40">
+            <Input
               type="date"
-              className={select}
               value={get("from")}
               onChange={(e) => update("from", e.target.value)}
             />
-          </label>
-          <label className="text-sm">
-            <span className="block text-muted-foreground">To</span>
-            <input
+          </Field>
+          <Field label="To" className="w-40">
+            <Input
               type="date"
-              className={select}
               value={get("to")}
               onChange={(e) => update("to", e.target.value)}
             />
-          </label>
-          <label className="flex min-h-10 items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={get("slaBreached") === "true"}
-              onChange={(e) =>
-                update("slaBreached", e.target.checked ? "true" : "")
-              }
-              className="h-4 w-4 accent-[var(--primary)]"
-            />
-            SLA breached only
-          </label>
+          </Field>
+          <Checkbox
+            label="SLA breached only"
+            checked={get("slaBreached") === "true"}
+            onChange={(e) =>
+              update("slaBreached", e.target.checked ? "true" : "")
+            }
+          />
         </div>
         <div
           className={
@@ -287,18 +278,17 @@ export default function OrdersPage() {
             >
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-semibold">Order details</h2>
-                <button
-                  type="button"
+                <IconButton
+                  size="sm"
                   aria-label="Close details"
                   onClick={() => {
                     const next = new URLSearchParams(params);
                     next.delete("selected");
                     setParams(next);
                   }}
-                  className="rounded-sm px-2 hover:bg-muted"
                 >
                   ×
-                </button>
+                </IconButton>
               </div>
               <p className="mt-4 font-mono text-sm">{selected.orderNumber}</p>
               <p className="text-xs text-muted-foreground">
@@ -307,7 +297,7 @@ export default function OrdersPage() {
               <p className="mt-3">
                 <StatusBadge status={selected.status} />
               </p>
-              <p className="mt-4 text-2xl font-semibold">
+              <p className="mt-4 text-h2 font-semibold">
                 <Money amount={selected.total} />
               </p>
               <dl className="mt-3 space-y-1 text-sm">

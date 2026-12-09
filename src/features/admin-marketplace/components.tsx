@@ -8,6 +8,10 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Money, RelativeTime, StatusBadge } from "../../components/shared";
+import { Button } from "../../components/ui/button";
+import { Field } from "../../components/ui/field";
+import { SegmentedControl } from "../../components/ui/segmented-control";
+import { Textarea } from "../../components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -72,19 +76,13 @@ export function FilterPills({
   onChange: (value: string) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={value === o.value}
-          onClick={() => onChange(o.value)}
-          className={`min-h-9 rounded-md px-3 text-sm ${value === o.value ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      mode="nav"
+      label={label}
+      value={value}
+      onValueChange={onChange}
+      segments={options}
+    />
   );
 }
 
@@ -178,48 +176,47 @@ function ReasonForm({
       {reasons && (
         <div className="flex flex-wrap gap-2" aria-label="Common reasons">
           {reasons.map((r) => (
-            <button
+            <Button
               key={r}
-              type="button"
+              variant="soft"
+              size="sm"
               onClick={() => setReason(r)}
-              className="rounded-full border border-border px-3 py-1 text-xs hover:bg-muted"
+              className="rounded-full"
             >
               {r}
-            </button>
+            </Button>
           ))}
         </div>
       )}
-      <label className="block text-sm font-medium">
-        Reason
-        <textarea
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          rows={3}
-          aria-invalid={!!error}
-          aria-describedby={error ? "reason-error" : undefined}
-          className="mt-1 w-full rounded-md border border-input bg-background p-2 font-normal"
-        />
-      </label>
+      <Field label="Reason">
+        {(p) => (
+          <Textarea
+            {...p}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={3}
+            aria-invalid={!!error}
+            aria-describedby={error ? "reason-error" : undefined}
+          />
+        )}
+      </Field>
       {error && (
         <p id="reason-error" role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
       <div className="flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="min-h-10 rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
-        >
+        <Button variant="secondary" onClick={onCancel}>
           Keep as is
-        </button>
-        <button
+        </Button>
+        <Button
           type="submit"
+          variant={destructive ? "destructive" : "primary"}
           disabled={busy}
-          className={`min-h-10 rounded-md px-4 text-sm font-medium disabled:opacity-50 ${destructive ? "bg-destructive text-primary-foreground" : "bg-primary text-primary-foreground"}`}
+          loading={busy}
         >
           {busy ? "Saving…" : confirmLabel}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -322,7 +319,7 @@ export function Section({
 export function NotFound({ what, back }: { what: string; back: string }) {
   return (
     <div className="py-10">
-      <h1 className="text-2xl font-semibold">{what} not found</h1>
+      <h1 className="text-h2 font-semibold">{what} not found</h1>
       <Link to={back} className="mt-3 inline-block text-primary">
         Back to the list
       </Link>

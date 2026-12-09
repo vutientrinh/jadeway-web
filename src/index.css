@@ -18,6 +18,13 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-ring: var(--ring);
+  --color-field: var(--field);
+  --color-control-border: var(--control-border);
+  --color-field-border: var(--field-border);
+  --color-control-border-hover: var(--control-border-hover);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-primary-soft: var(--primary-soft);
   --color-deal: var(--deal);
   --color-deal-muted: var(--deal-muted);
   --color-success: var(--success);
@@ -54,7 +61,8 @@
   --text-caption--line-height: 1.4;
 }
 
-:root {
+:root,
+.light {
   color-scheme: light;
   --background: #f6fbfb;
   --foreground: #132124;
@@ -83,9 +91,20 @@
   --status-paid: var(--success);
   --status-payment-failed: var(--destructive);
   --status-cancelled: var(--muted-foreground);
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 14px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  /* DESIGN.md §4.1 controls v3 */
+  --field: #ffffff;
+  --control-border: #c3d0d1;
+  --field-border: #a3b4b5;
+  --control-border-hover: #798a8c;
+  --primary-hover: #005b59;
+  --primary-active: #004f4d;
+  --primary-soft: color-mix(in oklch, var(--primary) 10%, var(--field));
+  --shadow-xs: 0 1px 2px oklch(0.235 0.02 215 / 0.08);
+  --focus-ring: 0 0 4px color-mix(in oklch, var(--ring) 35%, transparent);
+  --error-ring: 0 0 4px color-mix(in oklch, var(--destructive) 35%, transparent);
   --elevation-1: 0 4px 16px oklch(0.235 0.02 215 / 0.1);
   --elevation-2: 0 12px 32px oklch(0.235 0.02 215 / 0.16);
   /* DESIGN.md §8: hero, auth brand panel, onboarding only. primary -> oklch(.54 .10 212);
@@ -107,6 +126,16 @@
   --primary: #5dc9c0;
   --primary-foreground: #031a1b;
   --ring: #5dc9c0;
+  --field: #101a1c;
+  --control-border: #3b4a4d;
+  --field-border: #46575a;
+  --control-border-hover: #5f6f72;
+  --primary-hover: #78d4cc;
+  --primary-active: #4ab8af;
+  --primary-soft: color-mix(in oklch, var(--primary) 10%, var(--field));
+  --shadow-xs: 0 0 0 0 transparent; /* DESIGN.md: none in dark */
+  --focus-ring: 0 0 4px color-mix(in oklch, var(--ring) 45%, transparent);
+  --error-ring: 0 0 4px color-mix(in oklch, var(--destructive) 45%, transparent);
   --deal: #ef8191;
   --deal-muted: #472026;
   --success: #75ca8e;
@@ -146,9 +175,12 @@ body {
   --page-max: 720px;
 }
 
-:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+/* Fallback only: controls with their own focus style set outline-none (utilities beat base). */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 .font-mono {
@@ -241,6 +273,38 @@ body {
   }
   .overview-bottom {
     grid-template-columns: 1fr;
+  }
+}
+/* Menus, dropdowns, popovers (DESIGN.md 4.1): fade + scale .97 -> 1 from the trigger side. */
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes menu-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes menu-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+[data-menu-panel] {
+  transform-origin: var(--radix-popover-content-transform-origin);
+}
+[data-menu-panel][data-state="open"] {
+  animation: menu-in 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+[data-menu-panel][data-state="closed"] {
+  animation: menu-out 80ms cubic-bezier(0.3, 0, 1, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-menu-panel][data-state="open"] {
+    animation: menu-fade-in 120ms linear !important;
+    animation-duration: 120ms !important;
   }
 }
 @media (prefers-reduced-motion: reduce) {

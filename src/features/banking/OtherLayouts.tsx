@@ -4,7 +4,7 @@ import { ThemeSwitch } from "../../components/layout/ThemeSwitch";
 export function SellerLayout() {
   return (
     <main className="p-8">
-      <h1 className="text-2xl font-semibold">Seller portal</h1>
+      <h1 className="text-h2 font-semibold">Seller portal</h1>
       <p className="mt-3 text-muted-foreground">Coming in P2.</p>
       <Outlet />
     </main>
@@ -47,7 +47,7 @@ export function BankLayout() {
               end={to === "/bank-sim"}
               to={to}
               className={({ isActive }) =>
-                `block min-h-11 whitespace-nowrap rounded px-3 py-3 text-sm ${isActive ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted"}`
+                `block min-h-11 whitespace-nowrap rounded-sm px-3 py-3 text-sm ${isActive ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted"}`
               }
             >
               {label}

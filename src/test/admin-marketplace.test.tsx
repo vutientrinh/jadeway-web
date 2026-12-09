@@ -269,7 +269,7 @@ describe("A-14 marketplace orders split view", () => {
       expect(router.state.location.search).toContain("status=PENDING_PAYMENT");
       expect(
         screen.getByRole("button", { name: "Pending payment" }),
-      ).toHaveAttribute("aria-pressed", "true");
+      ).toHaveAttribute("aria-current", "page");
     }, LOAD);
     // The filtered list shows only pending rows, each with its human status label.
     const pending = (

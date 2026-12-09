@@ -1,4 +1,8 @@
 ﻿import { useState, type FormEvent } from "react";
+import { SearchInput } from "../../components/ui/search-input";
+import { Select } from "../../components/ui/select";
+import { Input } from "../../components/ui/input";
+import { Field } from "../../components/ui/field";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck } from "lucide-react";
@@ -128,15 +132,13 @@ function FilterInput({
   placeholder?: string;
 }) {
   return (
-    <label className="block text-sm">
-      {label}
-      <input
+    <Field label={label} className="sm:w-64">
+      <SearchInput
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onValueChange={onChange}
         placeholder={placeholder}
-        className="mt-1 min-h-11 w-full rounded border border-border bg-background p-3 text-base sm:w-64"
       />
-    </label>
+    </Field>
   );
 }
 
@@ -234,18 +236,16 @@ export default function AdminBanking({
             onChange={(value) => setFilter("q", value)}
             placeholder="Name or masked phone"
           />
-          <label className="block text-sm">
-            Status
-            <select
+          <Field label="Status">
+            <Select
               value={params.get("status") ?? ""}
               onChange={(event) => setFilter("status", event.target.value)}
-              className="mt-1 min-h-11 rounded border border-border bg-background px-3"
             >
               <option value="">All wallets</option>
               <option value="ACTIVE">Active</option>
               <option value="FROZEN">Frozen</option>
-            </select>
-          </label>
+            </Select>
+          </Field>
         </div>
         {wallets.isLoading ? (
           <InlineLoading label="wallets" />
@@ -364,22 +364,16 @@ export default function AdminBanking({
                 </p>
               </div>
               <div className="flex flex-wrap items-end gap-2">
-                <label className="text-sm">
-                  Reason
-                  <input
+                <Field label="Reason">
+                  <Input
                     value={reason}
                     onChange={(event) => setReason(event.target.value)}
                     minLength={3}
-                    className="mt-1 min-h-11 rounded border border-border bg-background p-3 text-base"
                   />
-                </label>
+                </Field>
                 <Button
                   disabled={reason.trim().length < 3 || freezeWallet.isPending}
-                  className={
-                    wallet.data!.status === "FROZEN"
-                      ? "border border-border bg-background text-foreground"
-                      : "bg-destructive text-background"
-                  }
+                  variant="secondary"
                   onClick={() =>
                     setAction(
                       wallet.data!.status === "FROZEN" ? "unfreeze" : "freeze",
@@ -472,33 +466,29 @@ export default function AdminBanking({
             onChange={(value) => setFilter("q", value)}
             placeholder="Reference or bank ID"
           />
-          <label className="block text-sm">
-            Type
-            <select
+          <Field label="Type">
+            <Select
               value={params.get("type") ?? ""}
               onChange={(event) => setFilter("type", event.target.value)}
-              className="mt-1 min-h-11 rounded border border-border bg-background px-3"
             >
               <option value="">All activity</option>
               <option value="TOP_UP">Top-ups</option>
               <option value="TRANSFER">Transfers</option>
               <option value="SUSPENSE">Suspense</option>
-            </select>
-          </label>
-          <label className="block text-sm">
-            Status
-            <select
+            </Select>
+          </Field>
+          <Field label="Status">
+            <Select
               value={params.get("status") ?? ""}
               onChange={(event) => setFilter("status", event.target.value)}
-              className="mt-1 min-h-11 rounded border border-border bg-background px-3"
             >
               <option value="">All statuses</option>
               <option value="PENDING">Pending</option>
               <option value="COMPLETED">Completed</option>
               <option value="SUSPENSE">Needs review</option>
               <option value="EXPIRED">Expired</option>
-            </select>
-          </label>
+            </Select>
+          </Field>
         </div>
         {operations.isLoading ? (
           <InlineLoading label="wallet operations" />
@@ -653,15 +643,13 @@ export default function AdminBanking({
               ["from", "From date"],
               ["to", "To date"],
             ].map(([key, label]) => (
-              <label key={key} className="text-sm">
-                {label}
-                <input
+              <Field key={key} label={label}>
+                <Input
                   type={key === "from" || key === "to" ? "date" : "text"}
                   value={params.get(key) ?? ""}
                   onChange={(event) => setFilter(key, event.target.value)}
-                  className="mt-1 min-h-11 w-full rounded border border-border bg-background p-3 text-base"
                 />
-              </label>
+              </Field>
             ))}
           </div>
           {journals.isLoading ? (
@@ -801,15 +789,13 @@ export default function AdminBanking({
           ["from", "From date"],
           ["to", "To date"],
         ].map(([key, label]) => (
-          <label key={key} className="text-sm">
-            {label}
-            <input
-              type={key === "from" || key === "to" ? "date" : "search"}
+          <Field key={key} label={label}>
+            <Input
+              type={key === "from" || key === "to" ? "date" : "text"}
               value={params.get(key) ?? ""}
               onChange={(event) => setFilter(key, event.target.value)}
-              className="mt-1 min-h-11 w-full rounded border border-border bg-background p-3 text-base"
             />
-          </label>
+          </Field>
         ))}
       </div>
       {auditRows.isLoading ? (
@@ -847,7 +833,7 @@ export default function AdminBanking({
                 <summary className="min-h-11 cursor-pointer py-3 text-primary">
                   Before and after
                 </summary>
-                <pre className="max-w-full overflow-auto rounded bg-muted p-3 text-xs">
+                <pre className="max-w-full overflow-auto rounded-sm bg-muted p-3 text-xs">
                   {JSON.stringify(
                     { before: entry.before, after: entry.after },
                     null,
@@ -943,9 +929,8 @@ export function BankingSettingsPanel() {
         onSubmit={save}
       >
         {fields.map(([key, label]) => (
-          <label key={key} className="text-sm">
-            {label}
-            <input
+          <Field key={key} label={label}>
+            <Input
               required
               name={key}
               type={key === "topUpTtlMinutes" ? "number" : "text"}
@@ -954,9 +939,9 @@ export function BankingSettingsPanel() {
               min="1"
               max={key === "topUpTtlMinutes" ? "120" : undefined}
               defaultValue={settings.data![key]}
-              className="mt-1 min-h-11 w-full rounded border border-border bg-background p-3 text-base tabular-nums"
+              className="tabular-nums"
             />
-          </label>
+          </Field>
         ))}
         <div className="sm:col-span-2 lg:col-span-3">
           <Button type="submit" disabled={mutation.isPending}>

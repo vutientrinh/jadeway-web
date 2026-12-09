@@ -113,7 +113,7 @@ export default function CustomerDetail() {
         </section>
         <div className="space-y-6">
           {activity.isLoading ? (
-            <div role="status" className="rounded-xl bg-muted p-8">
+            <div role="status" className="rounded-lg bg-muted p-8">
               Loading activity…
             </div>
           ) : activity.isError ? (

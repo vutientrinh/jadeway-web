@@ -69,7 +69,7 @@ export interface AdminNavItem {
 
 /** Sidebar entries for the admin shell (absolute paths). */
 export const adminMarketplaceNav: AdminNavItem[] = [
-  { to: "/admin/marketplace/customers", label: "Customers", icon: UserRound },
+  { to: "/admin/marketplace/customers", label: "Shoppers", icon: UserRound },
   { to: "/admin/marketplace/sellers", label: "Sellers", icon: Store },
   {
     to: "/admin/marketplace/categories",

@@ -7,10 +7,11 @@ import {
   type DragEvent,
   type FormEvent,
 } from "react";
+import { Textarea } from "../../components/ui/textarea";
 import { useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowUp, Check, ImagePlus, Plus, X } from "lucide-react";
 import Big from "big.js";
-import { Button } from "../../components/ui/button";
+import { Button, IconButton } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { SearchCombobox } from "../../components/SearchCombobox";
 import { ConfirmDialog, FormField, MoneyText } from "../../components/shared";
@@ -568,7 +569,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                 {categories.isLoading ? (
                   <div
                     role="status"
-                    className="h-11 animate-pulse rounded bg-muted"
+                    className="h-11 animate-pulse rounded-sm bg-muted"
                     aria-label="Loading categories"
                   />
                 ) : categories.isError ? (
@@ -614,7 +615,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                 counter={{ value: description.length, max: 3000 }}
                 error={fieldError("description")}
               >
-                <textarea
+                <Textarea
                   name="description"
                   maxLength={3000}
                   value={description}
@@ -628,7 +629,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                         description: "Add a product description.",
                       }));
                   }}
-                  className="min-h-32 w-full rounded-md border border-input bg-background p-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="min-h-32"
                 />
               </FormField>
             </div>
@@ -657,23 +658,29 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                 aria-hidden="true"
               />
               <p className="text-sm">Drop images here or choose files</p>
-              <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted focus-within:outline-2 focus-within:outline-offset-2">
-                Add images
-                <input
-                  name="image-upload"
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  disabled={images.length >= 9}
-                  onChange={onFileChange}
-                  className="sr-only"
-                  aria-label="Add product images"
-                  aria-invalid={!!fieldError("images")}
-                  aria-describedby={
-                    fieldError("images") ? "images-error" : undefined
-                  }
-                />
-              </label>
+              <Button
+                asChild
+                variant="secondary"
+                className="mt-3 cursor-pointer has-[:focus-visible]:border-ring has-[:focus-visible]:[box-shadow:var(--focus-ring)]"
+              >
+                <label>
+                  Add images
+                  <input
+                    name="image-upload"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={images.length >= 9}
+                    onChange={onFileChange}
+                    className="sr-only"
+                    aria-label="Add product images"
+                    aria-invalid={!!fieldError("images")}
+                    aria-describedby={
+                      fieldError("images") ? "images-error" : undefined
+                    }
+                  />
+                </label>
+              </Button>
             </div>
             {imageError && (
               <p role="alert" className="mt-3 text-sm text-destructive">
@@ -860,10 +867,9 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                         className="inline-flex min-h-11 items-center rounded-full border border-border pl-3 text-sm"
                       >
                         {value}
-                        <button
-                          type="button"
+                        <IconButton
                           aria-label={`Remove ${value} from ${option.name}`}
-                          className="grid size-11 place-items-center rounded-full hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
+                          className="size-11 rounded-full"
                           onClick={() =>
                             updateOptions(
                               options.map((item, row) =>
@@ -880,7 +886,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                           }
                         >
                           <X size={13} aria-hidden="true" />
-                        </button>
+                        </IconButton>
                       </span>
                     ))}
                     {!option.values.length && (

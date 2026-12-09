@@ -1,4 +1,6 @@
 import { Plus } from "lucide-react";
+import { Button } from "../../../components/ui/button";
+import { Radio } from "../../../components/ui/radio";
 import { Illustration } from "../../../components/brand/Illustration";
 import type { Address } from "../../banking/types";
 
@@ -18,14 +20,14 @@ export function SavedAddressPicker({
   hideLegend?: boolean;
 }) {
   const addButton = onAddNew && (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
       onClick={onAddNew}
-      className="inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-primary hover:bg-muted"
+      className="text-primary"
+      leadingIcon={<Plus size={16} aria-hidden="true" />}
     >
-      <Plus size={16} aria-hidden="true" />
       Add address
-    </button>
+    </Button>
   );
   if (!addresses.length)
     return (
@@ -46,35 +48,32 @@ export function SavedAddressPicker({
         {addresses.map((address) => {
           const checked = value === address.id;
           return (
-            <label
+            <Radio
               key={address.id}
-              className={`flex cursor-pointer gap-3 rounded-lg border p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${checked ? "border-primary bg-[color-mix(in_oklch,var(--primary)_10%,transparent)]" : "border-border bg-card hover:bg-muted"}`}
-            >
-              <input
-                type="radio"
-                name="delivery-address"
-                value={address.id}
-                checked={checked}
-                onChange={() => onChange(address.id)}
-                className="mt-1 h-4 w-4 shrink-0 accent-[var(--primary)]"
-              />
-              <span className="min-w-0 text-sm">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{address.recipient}</span>
-                  <span className="text-muted-foreground tabular-nums">
-                    {address.phone}
-                  </span>
-                  {address.isDefault && (
-                    <span className="rounded border border-border px-1.5 text-xs text-muted-foreground">
-                      Default
+              name="delivery-address"
+              value={address.id}
+              checked={checked}
+              onChange={() => onChange(address.id)}
+              className={`w-full items-start gap-3 rounded-lg border p-3 [&>input]:mt-0.5 ${checked ? "border-primary bg-primary-soft" : "border-border bg-card hover:bg-muted"}`}
+              label={
+                <span className="min-w-0 text-sm">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{address.recipient}</span>
+                    <span className="text-muted-foreground tabular-nums">
+                      {address.phone}
                     </span>
-                  )}
+                    {address.isDefault && (
+                      <span className="rounded-sm border border-border px-1.5 text-xs text-muted-foreground">
+                        Default
+                      </span>
+                    )}
+                  </span>
+                  <span className="mt-1 block text-muted-foreground">
+                    {address.address}
+                  </span>
                 </span>
-                <span className="mt-1 block text-muted-foreground">
-                  {address.address}
-                </span>
-              </span>
-            </label>
+              }
+            />
           );
         })}
       </div>

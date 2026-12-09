@@ -31,7 +31,7 @@ const copy: Record<
 };
 
 const fragment =
-  "absolute w-64 rounded-lg border border-border bg-card p-4 text-card-foreground shadow-[var(--elevation-2)]";
+  "absolute w-64 rounded-lg border border-border bg-card p-4 text-card-foreground [box-shadow:var(--elevation-2)]";
 
 /** Three UI fragments floating on the gradient: a balance, a receipt, a parcel. Decorative. */
 function Fragments() {
@@ -44,7 +44,7 @@ function Fragments() {
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <WalletCards size={16} className="text-primary" /> Wallet balance
         </p>
-        <p className="mt-2 text-2xl font-semibold">
+        <p className="mt-2 text-h2 font-semibold">
           <MoneyText amount="12480000" />
         </p>
       </div>

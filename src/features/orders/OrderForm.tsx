@@ -1,4 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Input } from "../../components/ui/input";
+import { Field } from "../../components/ui/field";
+import { Button, IconButton } from "../../components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Big from "big.js";
 import { Link, useNavigate } from "react-router-dom";
@@ -13,7 +16,6 @@ import {
   Money,
   PageHeader,
 } from "../../components/shared";
-import { Button } from "../../components/ui/button";
 import { SearchCombobox } from "../../components/SearchCombobox";
 type Row = { productId: string; quantity: string };
 export default function OrderForm({ existing }: { existing?: Order }) {
@@ -125,19 +127,14 @@ export default function OrderForm({ existing }: { existing?: Order }) {
             {error && (
               <p
                 role="alert"
-                className="rounded bg-muted p-3 text-sm text-destructive"
+                className="rounded-sm bg-muted p-3 text-sm text-destructive"
               >
                 {error}
               </p>
             )}
-            <label className="block text-sm font-medium">
-              Order code
-              <input
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                className="mt-1 w-full rounded border border-border bg-background p-2"
-              />
-            </label>
+            <Field label="Order code">
+              <Input value={code} onChange={(e) => setCode(e.target.value)} />
+            </Field>
             <div className="block text-sm font-medium">
               Customer
               <SearchCombobox
@@ -154,16 +151,16 @@ export default function OrderForm({ existing }: { existing?: Order }) {
           <section className="space-y-4 border-t border-border bg-background p-6">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">Items</h2>
-              <button
-                type="button"
+              <Button
+                variant="soft"
+                size="sm"
+                leadingIcon={<Plus size={16} />}
                 onClick={() =>
                   setRows([...rows, { productId: "", quantity: "1" }])
                 }
-                className="flex items-center gap-1 text-sm text-primary"
               >
-                <Plus size={16} />
                 Add item
-              </button>
+              </Button>
             </div>
             {rows.map((row, index) => (
               <div key={index} className="flex flex-wrap items-end gap-3">
@@ -179,9 +176,8 @@ export default function OrderForm({ existing }: { existing?: Order }) {
                     }))}
                   />
                 </div>
-                <label className="w-24 text-sm">
-                  Quantity
-                  <input
+                <Field label="Quantity" className="w-24">
+                  <Input
                     type="number"
                     min="1"
                     step="1"
@@ -189,9 +185,8 @@ export default function OrderForm({ existing }: { existing?: Order }) {
                     onChange={(e) =>
                       change(index, { quantity: e.target.value })
                     }
-                    className="mt-1 w-full rounded border border-border bg-background p-2"
                   />
-                </label>
+                </Field>
                 {lookup.data.products.find((p) => p.id === row.productId) &&
                   /^\d+$/.test(row.quantity) && (
                     <p className="pb-2 text-sm">
@@ -215,15 +210,13 @@ export default function OrderForm({ existing }: { existing?: Order }) {
                       />
                     </p>
                   )}
-                <button
-                  type="button"
+                <IconButton
                   disabled={rows.length === 1}
                   onClick={() => setRows(rows.filter((_, i) => i !== index))}
                   aria-label={`Remove item ${index + 1}`}
-                  className="rounded p-2 hover:bg-muted disabled:opacity-40"
                 >
                   <Trash2 size={18} />
-                </button>
+                </IconButton>
               </div>
             ))}
           </section>

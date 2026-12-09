@@ -1,4 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Radio } from "../../components/ui/radio";
+import { Select } from "../../components/ui/select";
+import { Field } from "../../components/ui/field";
 import { pageTitle } from "../../config/brand";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -87,7 +90,7 @@ export default function PaymentForm() {
           {error && (
             <p
               role="alert"
-              className="rounded bg-muted p-3 text-sm text-destructive"
+              className="rounded-sm bg-muted p-3 text-sm text-destructive"
             >
               {error}{" "}
               {ambiguous && (
@@ -97,21 +100,16 @@ export default function PaymentForm() {
               )}
             </p>
           )}
-          <label className="block text-sm font-medium">
-            Order
-            <select
-              value={id}
-              onChange={(e) => setId(e.target.value)}
-              className="mt-1 w-full rounded border border-border bg-background p-2"
-            >
+          <Field label="Order">
+            <Select value={id} onChange={(e) => setId(e.target.value)}>
               <option value="">Select an order</option>
               {query.data.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.orderCode} · {o.customerName}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </Field>
           <fieldset>
             <legend className="mb-2 text-sm font-medium">Payment method</legend>
             <div className="grid gap-3 sm:grid-cols-3">
@@ -120,20 +118,15 @@ export default function PaymentForm() {
                 ["BANK_TRANSFER", "Bank transfer"],
                 ["EWALLET", "E-wallet"],
               ].map(([value]) => (
-                <label
+                <Radio
                   key={value}
-                  className={`rounded-lg border p-4 text-sm ${method === value ? "border-primary bg-muted" : "border-border"}`}
-                >
-                  <input
-                    type="radio"
-                    name="method"
-                    value={value}
-                    checked={method === value}
-                    onChange={() => setMethod(value)}
-                    className="mr-2"
-                  />
-                  <PaymentMethod method={value} />
-                </label>
+                  name="method"
+                  value={value}
+                  checked={method === value}
+                  onChange={() => setMethod(value)}
+                  className={`rounded-lg border p-4 ${method === value ? "border-primary bg-muted" : "border-border"}`}
+                  label={<PaymentMethod method={value} />}
+                />
               ))}
             </div>
           </fieldset>

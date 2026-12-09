@@ -13,6 +13,8 @@ import type {
   Money as MoneyValue,
   SellerRef,
 } from "../../commerce/types";
+import { Button } from "../../../components/ui/button";
+import { Checkbox } from "../../../components/ui/checkbox";
 import { lineTotal } from "../lib";
 import { QuantityStepper } from "./QuantityStepper";
 import { Amount } from "./Amount";
@@ -102,10 +104,8 @@ export function CartSellerGroup({
       className="@container rounded-lg border border-border bg-card"
     >
       <header className="flex items-center gap-3 border-b border-border px-4 py-1">
-        <input
+        <Checkbox
           id={`${groupId}-all`}
-          type="checkbox"
-          className="h-5 w-5 accent-[var(--primary)]"
           checked={all}
           disabled={!selectable.length}
           ref={(el) => {
@@ -153,9 +153,8 @@ export function CartSellerGroup({
               aria-busy={busy || undefined}
               className={`grid grid-cols-[auto_72px_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 py-4 ${rowGrid} ${item.available ? "" : "opacity-70"}`}
             >
-              <input
-                type="checkbox"
-                className="mt-6 h-5 w-5 accent-[var(--primary)]"
+              <Checkbox
+                className="mt-4"
                 checked={item.selected && item.available}
                 disabled={!item.available || busy}
                 onChange={(e) => onToggleItem(item.id, e.target.checked)}
@@ -242,15 +241,16 @@ function RemoveButton({
   onRemove: (item: CartItem) => void;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="sm"
       disabled={disabled}
       aria-label={`Remove ${item.name} from cart`}
       onClick={() => onRemove(item)}
-      className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+      className="-ml-3 text-muted-foreground"
+      leadingIcon={<Trash2 size={16} aria-hidden="true" />}
     >
-      <Trash2 size={16} aria-hidden="true" />
       Remove
-    </button>
+    </Button>
   );
 }

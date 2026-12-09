@@ -10,6 +10,10 @@ import {
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ErrorState } from "../../../components/shared";
+import { Button } from "../../../components/ui/button";
+import { Field } from "../../../components/ui/field";
+import { Input } from "../../../components/ui/input";
+import { Radio } from "../../../components/ui/radio";
 import { useCart, useCheckout, useCheckoutQuote } from "../../commerce/api";
 import type {
   CartItem,
@@ -59,23 +63,20 @@ function MethodOption({
   children: ReactNode;
 }) {
   return (
-    <label
-      className={`flex min-h-11 cursor-pointer gap-3 rounded-lg border p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${checked ? "border-primary bg-[color-mix(in_oklch,var(--primary)_10%,transparent)]" : "border-border hover:bg-muted"}`}
-    >
-      <input
-        type="radio"
-        name="payment-method"
-        checked={checked}
-        onChange={onSelect}
-        className="mt-1 h-4 w-4 shrink-0 accent-[var(--primary)]"
-      />
-      <span className="min-w-0 flex-1 text-sm">
-        <span className="flex items-center gap-2 font-medium">
-          {icon} {title}
+    <Radio
+      name="payment-method"
+      checked={checked}
+      onChange={onSelect}
+      className={`w-full items-start gap-3 rounded-lg border p-3 [&>input]:mt-0.5 ${checked ? "border-primary bg-primary-soft" : "border-border bg-card hover:bg-muted"}`}
+      label={
+        <span className="min-w-0 flex-1 text-sm">
+          <span className="flex items-center gap-2 font-medium">
+            {icon} {title}
+          </span>
+          {children}
         </span>
-        {children}
-      </span>
-    </label>
+      }
+    />
   );
 }
 
@@ -265,45 +266,54 @@ export default function CheckoutPage() {
     </p>
   );
   const placeButton = (
-    <button
+    <Button
       type="submit"
+      size="lg"
       disabled={!!blockReason || checkout.isPending}
+      loading={checkout.isPending}
       aria-describedby={reasonNode ? "place-order-reason" : undefined}
-      className="min-h-12 w-full rounded-md bg-primary px-6 text-base font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+      className="w-full"
     >
       {checkout.isPending ? "Placing order…" : "Place order"}
-    </button>
+    </Button>
   );
   const voucher = (
     <div className="space-y-1">
-      <label htmlFor="voucher" className="flex items-center gap-1 text-sm">
-        <TicketPercent size={16} aria-hidden="true" />
-        Voucher code
-      </label>
-      <div className="flex gap-2">
-        <input
-          id="voucher"
-          value={voucherDraft}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(e) => setVoucherDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              applyVoucher();
-            }
-          }}
-          aria-describedby={voucherCode ? "voucher-status" : undefined}
-          className="min-h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base uppercase"
-        />
-        <button
-          type="button"
+      <div className="flex items-end gap-2">
+        <Field
+          className="min-w-0 flex-1"
+          label={
+            <span className="inline-flex items-center gap-1">
+              <TicketPercent size={16} aria-hidden="true" />
+              Voucher code
+            </span>
+          }
+        >
+          {(p) => (
+            <Input
+              {...p}
+              value={voucherDraft}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => setVoucherDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  applyVoucher();
+                }
+              }}
+              aria-describedby={voucherCode ? "voucher-status" : undefined}
+              className="uppercase"
+            />
+          )}
+        </Field>
+        <Button
+          variant="secondary"
           onClick={applyVoucher}
           disabled={!voucherDraft.trim()}
-          className="min-h-11 shrink-0 rounded-md border border-input px-4 text-sm font-medium hover:bg-muted disabled:opacity-50"
         >
           Apply
-        </button>
+        </Button>
       </div>
       {voucherCode && (
         <p id="voucher-status" role="status" className="text-xs">
@@ -477,12 +487,12 @@ export default function CheckoutPage() {
                           Shipping
                         </legend>
                         {options.map((option) => (
-                          <label
+                          <div
                             key={option.id}
-                            className="flex min-h-11 cursor-pointer items-center gap-3 text-sm"
+                            className="flex items-center gap-3 text-sm"
                           >
-                            <input
-                              type="radio"
+                            <Radio
+                              className="min-w-0 flex-1"
                               name={`shipping-${group.seller.id}`}
                               checked={
                                 shippingOptionIds[group.seller.id] === option.id
@@ -493,17 +503,18 @@ export default function CheckoutPage() {
                                   [group.seller.id]: option.id,
                                 }))
                               }
-                              className="h-4 w-4 accent-[var(--primary)]"
+                              label={
+                                <span className="flex-1">
+                                  {option.name}{" "}
+                                  <span className="text-muted-foreground">
+                                    ({option.etaDays}{" "}
+                                    {option.etaDays === 1 ? "day" : "days"})
+                                  </span>
+                                </span>
+                              }
                             />
-                            <span className="flex-1">
-                              {option.name}{" "}
-                              <span className="text-muted-foreground">
-                                ({option.etaDays}{" "}
-                                {option.etaDays === 1 ? "day" : "days"})
-                              </span>
-                            </span>
                             <Amount amount={option.fee} />
-                          </label>
+                          </div>
                         ))}
                       </fieldset>
                     ) : (
@@ -513,10 +524,17 @@ export default function CheckoutPage() {
                           : "Add a delivery address to see shipping options."}
                       </p>
                     )}
-                    <label className="block text-sm">
-                      Note to {group.seller.name}{" "}
-                      <span className="text-muted-foreground">(optional)</span>
-                      <input
+                    <Field
+                      label={
+                        <>
+                          Note to {group.seller.name}{" "}
+                          <span className="font-normal text-muted-foreground">
+                            (optional)
+                          </span>
+                        </>
+                      }
+                    >
+                      <Input
                         value={notes[group.seller.id] ?? ""}
                         maxLength={200}
                         onChange={(e) =>
@@ -525,9 +543,8 @@ export default function CheckoutPage() {
                             [group.seller.id]: e.target.value,
                           }))
                         }
-                        className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3"
                       />
-                    </label>
+                    </Field>
                   </CheckoutSellerItems>
                 );
               })}
@@ -580,12 +597,11 @@ export default function CheckoutPage() {
                     <Amount amount={shortBy} />.
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-x-3">
-                    <Link
-                      to={`/wallet/top-up?amount=${shortBy}`}
-                      className="inline-flex min-h-11 items-center gap-1 rounded-md bg-primary px-4 font-medium text-primary-foreground hover:opacity-90"
-                    >
-                      Top up <Amount amount={shortBy} />
-                    </Link>
+                    <Button asChild>
+                      <Link to={`/wallet/top-up?amount=${shortBy}`}>
+                        Top up <Amount amount={shortBy} />
+                      </Link>
+                    </Button>
                     <span className="text-muted-foreground">
                       Or pay with VietQR instead.
                     </span>

@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Search } from "lucide-react";
+import { Button } from "../../../components/ui/button";
+import { SearchInput } from "../../../components/ui/search-input";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 /**
@@ -35,22 +37,20 @@ export function SearchBar({
       <label htmlFor={id} className="sr-only">
         Search products
       </label>
-      <input
+      <SearchInput
         id={id}
-        type="search"
         value={q}
-        onChange={(e) => setQ(e.target.value)}
+        onValueChange={setQ}
         placeholder="Search products, e.g. power bank"
         autoComplete="off"
-        className="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base"
+        className="min-w-0"
       />
-      <button
+      <Button
         type="submit"
-        className="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
+        leadingIcon={<Search size={16} aria-hidden="true" />}
       >
-        <Search size={16} aria-hidden="true" />
         Search
-      </button>
+      </Button>
     </form>
   );
 }

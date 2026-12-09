@@ -1,3 +1,4 @@
+import { Button } from "../../../components/ui/button";
 import type { Variant } from "../../commerce/types";
 import {
   isOptionValueAvailable,
@@ -33,7 +34,11 @@ export function VariantPicker({
               {value[option.name] ?? "Choose one"}
             </span>
           </legend>
-          <div className="flex flex-wrap gap-2">
+          <div
+            role="radiogroup"
+            aria-label={option.name}
+            className="flex flex-wrap gap-2"
+          >
             {option.values.map((optionValue) => {
               const available = isOptionValueAvailable(
                 variants,
@@ -48,40 +53,35 @@ export function VariantPicker({
                 "-",
               );
               return (
-                <label
+                <Button
                   key={optionValue}
-                  htmlFor={id}
-                  className={`relative inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md border px-3 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${
+                  id={id}
+                  role="radio"
+                  variant="secondary"
+                  aria-checked={checked}
+                  aria-label={
+                    available ? optionValue : `${optionValue}, sold out`
+                  }
+                  disabled={!available}
+                  onClick={() =>
+                    onChange(
+                      selectOptionValue(
+                        variants,
+                        options,
+                        value,
+                        option.name,
+                        optionValue,
+                      ),
+                    )
+                  }
+                  className={`min-w-11 ${
                     checked
-                      ? "border-primary bg-muted font-medium text-foreground"
-                      : "border-border bg-card hover:bg-muted"
-                  } ${available ? "" : "cursor-not-allowed text-muted-foreground line-through opacity-60"}`}
+                      ? "border-primary bg-primary-soft font-medium text-primary"
+                      : ""
+                  } ${available ? "" : "line-through"}`}
                 >
-                  <input
-                    id={id}
-                    type="radio"
-                    className="sr-only"
-                    name={`${idPrefix}-${option.name}`}
-                    value={optionValue}
-                    checked={checked}
-                    disabled={!available}
-                    aria-label={
-                      available ? optionValue : `${optionValue}, sold out`
-                    }
-                    onChange={() =>
-                      onChange(
-                        selectOptionValue(
-                          variants,
-                          options,
-                          value,
-                          option.name,
-                          optionValue,
-                        ),
-                      )
-                    }
-                  />
                   {optionValue}
-                </label>
+                </Button>
               );
             })}
           </div>

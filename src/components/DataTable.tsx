@@ -7,11 +7,27 @@ import {
   type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table";
-import { useSearchParams } from "react-router-dom";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Button } from "./ui/button";
+import { Checkbox } from "./ui/checkbox";
+import { SearchInput } from "./ui/search-input";
+import { menuDivider } from "./menu-styles";
 import { Pager } from "./Pager";
 import { PopoverPanel } from "./PopoverPanel";
 import { EmptyState, ErrorState } from "./shared";
 import { TableSkeleton } from "./TableSkeleton";
+/** Column chooser label: `meta.label`, else a string header, else the humanised id. */
+function columnLabel(column: {
+  id: string;
+  columnDef: { header?: unknown; meta?: unknown };
+}): string {
+  const meta = column.columnDef.meta as { label?: string } | undefined;
+  if (meta?.label) return meta.label;
+  if (typeof column.columnDef.header === "string")
+    return column.columnDef.header;
+  return humanLabel(column.id);
+}
 const NUMERIC_IDS = ["amount", "orderAmount", "unitPrice"];
 /** Numeric columns (right-aligned in header and cells): `meta: { numeric: true }` or a known id. */
 function isNumeric(column: {
@@ -30,6 +46,7 @@ export function DataTable<T>({
   error,
   onRetry,
   onRowClick,
+  rowHref,
   searchable = true,
   selectedId,
   getRowId,
@@ -40,13 +57,22 @@ export function DataTable<T>({
   loading?: boolean;
   error?: boolean;
   onRetry: () => void;
+  /** Whole-row click (also Enter / Space on the focused row). Clicks on links, buttons and inputs inside the row are ignored. */
   onRowClick?: (row: T) => void;
+  /** Whole-row link: same as `onRowClick` but navigates to the returned path. */
+  rowHref?: (row: T) => string;
   searchable?: boolean;
   selectedId?: string;
   getRowId?: (row: T) => string;
 }) {
   "use no memo";
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const openRow = onRowClick
+    ? (row: T) => onRowClick(row)
+    : rowHref
+      ? (row: T) => void navigate(rowHref(row))
+      : undefined;
   const page = Math.max(0, Number.parseInt(params.get("page") ?? "0", 10) || 0),
     size = 20;
   const sort = params.get("sort")?.split(",");
@@ -97,58 +123,80 @@ export function DataTable<T>({
       );
     },
   });
+  const leafColumns = table.getAllLeafColumns().filter((c) => c.getCanHide());
+  const visibleCount = leafColumns.filter((c) => c.getIsVisible()).length;
   return (
     <div className="space-y-4">
-      <div className="sticky top-0 z-10 flex flex-wrap gap-3 bg-background py-2">
+      <div className="flex flex-wrap items-center gap-3 py-2">
         {searchable && (
-          <input
+          <SearchInput
             aria-label="Search"
             placeholder="Search"
             value={params.get("q") ?? ""}
-            onChange={(e) => update("q", e.target.value)}
-            className="rounded-md border border-border bg-background px-3 py-2"
+            onValueChange={(value) => update("q", value)}
+            wrapperClassName="w-64 max-w-full"
           />
         )}
         <PopoverPanel
           label="Columns"
           align="start"
           closeOnSelect={false}
-          className="p-3"
           trigger={
-            <button
-              type="button"
-              className="cursor-pointer rounded-md border border-border px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            <Button
+              variant="secondary"
+              className="group"
+              trailingIcon={
+                <ChevronDown
+                  size={16}
+                  aria-hidden="true"
+                  className="text-muted-foreground transition-transform duration-[120ms] group-data-[state=open]:rotate-180"
+                />
+              }
             >
               Columns
-            </button>
+              {hidden.length > 0 && (
+                <span className="rounded-full bg-primary-soft px-1.5 text-xs tabular-nums text-primary">
+                  {visibleCount}/{leafColumns.length}
+                </span>
+              )}
+            </Button>
           }
         >
-          {table
-            .getAllLeafColumns()
-            .filter((c) => c.getCanHide())
-            .map((c) => (
-              <label key={c.id} className="block whitespace-nowrap text-sm">
-                <input
-                  type="checkbox"
-                  checked={c.getIsVisible()}
-                  onChange={c.getToggleVisibilityHandler()}
-                />{" "}
-                {c.id}
-              </label>
-            ))}
+          {leafColumns.map((c) => (
+            <Checkbox
+              key={c.id}
+              className="flex min-h-9 w-full whitespace-nowrap rounded-sm px-2.5 hover:bg-muted pointer-coarse:min-h-11"
+              label={columnLabel(c)}
+              checked={c.getIsVisible()}
+              onChange={c.getToggleVisibilityHandler()}
+            />
+          ))}
+          <div role="separator" className={menuDivider} />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start px-2.5"
+            disabled={hidden.length === 0}
+            onClick={() => table.resetColumnVisibility()}
+          >
+            Show all
+          </Button>
         </PopoverPanel>
         {Array.from(params.entries())
           .filter(
             ([k]) => !["q", "page", "sort", "hidden", "selected"].includes(k),
           )
           .map(([k, v]) => (
-            <button
+            <Button
               key={k}
+              variant="soft"
+              size="sm"
+              className="rounded-full"
+              aria-label={`Remove filter ${k}: ${humanLabel(v)}`}
               onClick={() => update(k, "")}
-              className="rounded-full bg-muted px-3 text-sm"
             >
               {k}: {humanLabel(v)} ×
-            </button>
+            </Button>
           ))}
       </div>
       {error ? (
@@ -162,9 +210,9 @@ export function DataTable<T>({
           illustration="empty-queue"
         />
       ) : (
-        <div className="max-h-[75vh] overflow-auto border-y border-border">
+        <div className="border-y border-border">
           <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 z-[1] bg-background text-muted-foreground shadow-[0_1px_0_var(--border)]">
+            <thead className="sticky top-0 z-[1] bg-muted text-muted-foreground shadow-[0_1px_0_var(--border)]">
               {table.getHeaderGroups().map((g) => (
                 <tr key={g.id} className="flex flex-wrap sm:table-row">
                   {g.headers.map((h) => (
@@ -188,6 +236,11 @@ export function DataTable<T>({
                       </button>
                     </th>
                   ))}
+                  {openRow && (
+                    <th scope="col" className="hidden w-10 sm:table-cell">
+                      <span className="sr-only">Open</span>
+                    </th>
+                  )}
                 </tr>
               ))}
             </thead>
@@ -195,19 +248,27 @@ export function DataTable<T>({
               {table.getRowModel().rows.map((row) => (
                 <tr
                   key={row.id}
-                  onClick={() => onRowClick?.(row.original)}
-                  tabIndex={onRowClick ? 0 : undefined}
+                  onClick={(event) => {
+                    if (
+                      openRow &&
+                      !(event.target as HTMLElement).closest(
+                        "a,button,input,select,textarea,label,[role=menuitem]",
+                      )
+                    )
+                      openRow(row.original);
+                  }}
+                  tabIndex={openRow ? 0 : undefined}
                   onKeyDown={(event) => {
                     if (
-                      onRowClick &&
+                      openRow &&
                       event.target === event.currentTarget &&
                       (event.key === "Enter" || event.key === " ")
                     ) {
                       event.preventDefault();
-                      onRowClick(row.original);
+                      openRow(row.original);
                     }
                   }}
-                  className={`block border-t border-border hover:bg-muted/70 sm:table-row ${getRowId && getRowId(row.original) === selectedId ? "bg-muted" : ""}`}
+                  className={`block border-t border-border transition-colors duration-[120ms] hover:bg-muted/60 focus-visible:outline-none focus-visible:[box-shadow:inset_0_0_0_1px_var(--ring),inset_0_0_4px_color-mix(in_oklch,var(--ring)_35%,transparent)] sm:table-row ${openRow ? "cursor-pointer" : ""} ${getRowId && getRowId(row.original) === selectedId ? "bg-muted" : ""}`}
                 >
                   {row.getVisibleCells().map((c) => (
                     <td
@@ -215,13 +276,21 @@ export function DataTable<T>({
                       className={`flex justify-between gap-4 p-3 sm:table-cell ${isNumeric(c.column) ? "text-right tabular-nums" : ""}`}
                     >
                       <span className="font-medium sm:hidden">
-                        {c.column.id}
+                        {columnLabel(c.column)}
                       </span>
                       <div className="min-w-0">
                         {flexRender(c.column.columnDef.cell, c.getContext())}
                       </div>
                     </td>
                   ))}
+                  {openRow && (
+                    <td
+                      aria-hidden="true"
+                      className="hidden w-10 pr-3 text-muted-foreground sm:table-cell"
+                    >
+                      <ChevronRight size={16} />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
