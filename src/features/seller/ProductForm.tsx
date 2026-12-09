@@ -30,6 +30,8 @@ import type { Category, ProductDetail, ProductWrite } from "../commerce/types";
 import { MAX_IMAGE_BYTES, readImage } from "./image-utils";
 import { MoneyInput } from "./MoneyInput";
 import { useUnsavedGuard } from "./useUnsavedGuard";
+import { SaveStatus } from "./SaveStatus";
+import { toast } from "sonner";
 import {
   compareAtTooLow,
   generateVariantMatrix,
@@ -164,6 +166,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
   const [dimensions, setDimensions] = useState(
     product?.shippingDimensions ?? { lengthCm: 0, widthCm: 0, heightCm: 0 },
   );
+  const [savedCount, setSavedCount] = useState(0);
   const [bulkPrice, setBulkPrice] = useState("");
   const [bulkStock, setBulkStock] = useState("");
   const [errors, setErrors] = useState<ProductFormErrors>({});
@@ -446,9 +449,11 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
       });
       setPersistedId(saved.id);
       setInitialSnapshot(snapshot);
+      setSavedCount((n) => n + 1);
       if (forReview) {
         await submitReview.mutateAsync({ id: saved.id, action: "submit" });
       }
+      toast.success(forReview ? "Submitted for review" : "Draft saved");
       navigate(`/seller/products/${saved.id}`);
     } catch (error) {
       setServerError(
@@ -569,7 +574,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                 {categories.isLoading ? (
                   <div
                     role="status"
-                    className="h-11 animate-pulse rounded-sm bg-muted"
+                    className="h-11 rounded-sm skeleton"
                     aria-label="Loading categories"
                   />
                 ) : categories.isError ? (
@@ -1210,9 +1215,11 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
             >
               Cancel
             </Button>
-            <span className="hidden text-sm text-muted-foreground sm:inline">
-              {isDirty ? "Unsaved changes" : "All changes saved"}
-            </span>
+            <SaveStatus
+              className="hidden sm:inline-flex"
+              state={save.isPending ? "saving" : isDirty ? "dirty" : "saved"}
+              savedKey={savedCount}
+            />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button

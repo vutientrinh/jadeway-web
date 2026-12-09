@@ -264,7 +264,7 @@ export default function CategoriesPage() {
             {Array.from({ length: 6 }, (_, i) => (
               <div
                 key={i}
-                className="h-10 rounded-sm bg-muted motion-safe:animate-pulse"
+                className="h-10 rounded-sm skeleton"
               />
             ))}
           </div>

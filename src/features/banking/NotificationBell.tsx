@@ -123,7 +123,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
           {[0, 1, 2].map((row) => (
             <div
               key={row}
-              className="my-2 h-10 animate-pulse rounded-sm bg-muted"
+              className="my-2 h-10 rounded-sm skeleton"
             />
           ))}
         </div>

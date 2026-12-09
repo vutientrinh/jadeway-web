@@ -25,6 +25,7 @@ import { Button, IconButton } from "../../../components/ui/button";
 import { Field } from "../../../components/ui/field";
 import { Input } from "../../../components/ui/input";
 import { Illustration } from "../../../components/brand/Illustration";
+import { SuccessMoment } from "../components/SuccessMoment";
 import { ListSkeleton, StoreNotFound } from "../components/States";
 import { Amount } from "../components/Amount";
 import { errorMessage } from "../hooks";
@@ -368,16 +369,18 @@ export default function PaymentPage() {
 
       {p.status === "SUCCEEDED" && (
         <section role="status" className="space-y-3">
-          <Illustration
-            name="success-payment"
-            size="md"
-            className="justify-start"
-          />
+          <SuccessMoment>
+            <Illustration
+              name="success-payment"
+              size="md"
+              className="justify-start"
+            />
+          </SuccessMoment>
           <p className="text-sm text-muted-foreground">
             The seller ships next. We hold your money until the order arrives.
           </p>
           <Button size="lg" asChild>
-            <Link to="/me/orders?tab=TO_SHIP">View my orders</Link>
+            <Link to="/me/orders?status=TO_SHIP">View my orders</Link>
           </Button>
         </section>
       )}

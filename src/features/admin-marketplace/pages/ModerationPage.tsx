@@ -198,7 +198,7 @@ export default function ModerationPage() {
             {Array.from({ length: 4 }, (_, i) => (
               <div
                 key={i}
-                className="h-14 rounded-sm bg-muted motion-safe:animate-pulse"
+                className="h-14 rounded-sm skeleton"
               />
             ))}
           </div>

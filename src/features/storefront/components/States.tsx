@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { productGridClass } from "../lib";
 import { type } from "../type";
 
-const pulse = "rounded-sm bg-muted motion-safe:animate-pulse";
+const pulse = "rounded-sm skeleton";
 
 /** Same shape as a ProductCard grid. */
 export function ProductGridSkeleton({

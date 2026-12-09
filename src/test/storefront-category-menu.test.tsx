@@ -340,7 +340,7 @@ describe("Categories menu states", () => {
     mount();
     await user.click(screen.getByRole("button", { name: "Categories" }));
     expect(
-      panel()!.querySelector(".animate-pulse, [class*='animate-pulse']"),
+      panel()!.querySelector(".skeleton"),
     ).not.toBeNull();
     await waitFor(() => expect(row("Electronics")).toHaveFocus());
   });

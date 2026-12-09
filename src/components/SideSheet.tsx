@@ -27,7 +27,7 @@ export function SideSheet({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="left-auto right-0 top-0 flex h-full max-h-screen w-[min(100vw,28rem)] translate-x-0 translate-y-0 flex-col gap-4 rounded-none rounded-l-lg"
+        className="motion-sheet left-auto right-0 top-0 flex h-full max-h-screen w-[min(100vw,28rem)] translate-x-0 translate-y-0 flex-col gap-4 rounded-none rounded-l-lg"
         {...(description ? {} : { "aria-describedby": undefined })}
       >
         <div className="flex items-start justify-between gap-4">

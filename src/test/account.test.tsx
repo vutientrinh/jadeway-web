@@ -24,13 +24,20 @@ async function signInWithoutDevice() {
   setSession((await response.json()) as Tokens);
 }
 
-function AccountAfterRestore() {
+function AccountAfterRestore({
+  section,
+}: {
+  section: "profile" | "addresses" | "verification";
+}) {
   const { user, loading } = useAuth();
   if (loading) return <p role="status">Restoring account</p>;
-  return user ? <Account /> : null;
+  return user ? <Account section={section} /> : null;
 }
 
-function mountAccount(path = "/me") {
+function mountAccount(
+  section: "profile" | "addresses" | "verification" = "profile",
+) {
+  const path = `/me/${section === "verification" ? "verify" : section}`;
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -38,7 +45,7 @@ function mountAccount(path = "/me") {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <MemoryRouter initialEntries={[path]}>
-          <AccountAfterRestore />
+          <AccountAfterRestore section={section} />
         </MemoryRouter>
       </AuthProvider>
     </QueryClientProvider>,
@@ -77,9 +84,8 @@ describe("shopper account management", () => {
   it("creates, edits, defaults, and deletes delivery addresses", async () => {
     const user = userEvent.setup();
     await signInWithoutDevice();
-    mountAccount();
-    await screen.findByRole("heading", { name: "Profile" });
-    await user.click(screen.getByRole("radio", { name: "Addresses" }));
+    mountAccount("addresses");
+    await screen.findByRole("heading", { name: "Addresses", level: 1 });
     await screen.findByText("No saved addresses");
 
     await user.click(
@@ -172,15 +178,18 @@ describe("shopper account management", () => {
     );
   });
 
-  it("opens on Profile for an unknown tab and offers no Security tab", async () => {
+  it("shows Profile with the password form and offers no Security tab", async () => {
     await signInWithoutDevice();
-    mountAccount("/me?tab=security");
-    await screen.findByRole("heading", { name: "Profile" });
+    mountAccount();
+    await screen.findByRole("heading", { name: "Profile", level: 1 });
+    expect(
+      screen.getByRole("link", { name: "Profile", current: "page" }),
+    ).toBeVisible();
     expect(
       screen.getByRole("heading", { name: "Change password" }),
     ).toBeVisible();
     expect(
-      screen.queryByRole("radio", { name: "Security" }),
+      screen.queryByRole("link", { name: "Security" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/planned for P4/)).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain("\ufffd");

@@ -77,7 +77,7 @@ export default function Dashboard() {
         <PageHeader title="Dashboard" />
         <div
           role="status"
-          className="h-72 animate-pulse bg-muted motion-reduce:animate-none"
+          className="h-72 skeleton"
         >
           Loading dashboard…
         </div>

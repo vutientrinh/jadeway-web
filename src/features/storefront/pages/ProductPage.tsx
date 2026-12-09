@@ -24,6 +24,7 @@ import { VariantPicker } from "../components/VariantPicker";
 import { addedToCartToast, errorMessage, useSignInRedirect } from "../hooks";
 import { findVariant, formatCount, type VariantSelection } from "../lib";
 import { type } from "../type";
+import { flyToCart } from "../flyToCart";
 import { Amount } from "../components/Amount";
 
 /** W-13 Product detail. */
@@ -53,11 +54,11 @@ export default function ProductPage() {
         className="grid gap-8 lg:grid-cols-12"
       >
         <span className="sr-only">Loading product</span>
-        <div className="mx-auto aspect-square w-full max-w-[560px] rounded-lg bg-muted motion-safe:animate-pulse lg:col-span-7 lg:max-w-none" />
+        <div className="mx-auto aspect-square w-full max-w-[560px] rounded-lg skeleton lg:col-span-7 lg:max-w-none" />
         <div className="space-y-3 lg:col-span-5" aria-hidden="true">
-          <div className="h-7 w-3/4 rounded-sm bg-muted motion-safe:animate-pulse" />
-          <div className="h-5 w-1/3 rounded-sm bg-muted motion-safe:animate-pulse" />
-          <div className="h-9 w-1/2 rounded-sm bg-muted motion-safe:animate-pulse" />
+          <div className="h-7 w-3/4 rounded-sm skeleton" />
+          <div className="h-5 w-1/3 rounded-sm skeleton" />
+          <div className="h-9 w-1/2 rounded-sm skeleton" />
         </div>
       </div>
     );
@@ -85,7 +86,9 @@ function ProductView({ product }: { product: ProductDetail }) {
   async function addToCart(thenCheckout: boolean) {
     if (!variant || requireSignIn()) return;
     try {
+      const source = document.activeElement;
       await add.mutateAsync({ variantId: variant.id, quantity: qty });
+      if (!thenCheckout) flyToCart(source);
       if (thenCheckout) navigate("/cart");
       else addedToCartToast(`${qty} × ${product.name}`, navigate);
     } catch (error) {

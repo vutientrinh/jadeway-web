@@ -55,8 +55,8 @@ export default function ReturnDetailPage() {
     return (
       <div role="status" className="space-y-3">
         <span className="sr-only">Loading return</span>
-        <div className="h-8 w-1/3 rounded-sm bg-muted motion-safe:animate-pulse" />
-        <div className="h-60 rounded-sm bg-muted motion-safe:animate-pulse" />
+        <div className="h-8 w-1/3 rounded-sm skeleton" />
+        <div className="h-60 rounded-sm skeleton" />
       </div>
     );
   const r = ret.data;

@@ -66,7 +66,7 @@ export default function ReturnNewPage() {
       <StoreNotFound
         title="Choose an order to return"
         description="Open a delivered order and select Return items."
-        to="/me/orders?tab=DELIVERED"
+        to="/me/orders?status=DELIVERED"
         linkLabel="View delivered orders"
       />
     );

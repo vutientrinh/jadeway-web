@@ -8,7 +8,8 @@ import {
   type VisibilityState,
 } from "@tanstack/react-table";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Stagger, StaggerItem } from "./motion/Stagger";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { SearchInput } from "./ui/search-input";
@@ -66,6 +67,7 @@ export function DataTable<T>({
   getRowId?: (row: T) => string;
 }) {
   "use no memo";
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const openRow = onRowClick
@@ -244,9 +246,11 @@ export function DataTable<T>({
                 </tr>
               ))}
             </thead>
-            <tbody>
-              {table.getRowModel().rows.map((row) => (
-                <tr
+            <Stagger as="tbody" once={location.pathname}>
+              {table.getRowModel().rows.map((row, index) => (
+                <StaggerItem
+                  as="tr"
+                  index={index}
                   key={row.id}
                   onClick={(event) => {
                     if (
@@ -291,9 +295,9 @@ export function DataTable<T>({
                       <ChevronRight size={16} />
                     </td>
                   )}
-                </tr>
+                </StaggerItem>
               ))}
-            </tbody>
+            </Stagger>
           </table>
         </div>
       )}

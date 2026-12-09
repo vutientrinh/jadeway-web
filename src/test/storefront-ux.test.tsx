@@ -157,7 +157,7 @@ describe("W-19 orders list (S-09)", () => {
 
     await user.click(within(tabs).getByRole("link", { name: /^Delivered/ }));
     await waitFor(
-      () => expect(router.state.location.search).toBe("?tab=DELIVERED"),
+      () => expect(router.state.location.search).toBe("?status=DELIVERED"),
       LOAD,
     );
     const deliveredList = await screen.findByRole(

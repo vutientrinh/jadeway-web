@@ -95,7 +95,7 @@ export default function NotificationsPage() {
           {[0, 1, 2, 3].map((row) => (
             <div
               key={row}
-              className="my-2 h-14 animate-pulse rounded-sm bg-muted"
+              className="my-2 h-14 rounded-sm skeleton"
             />
           ))}
         </div>

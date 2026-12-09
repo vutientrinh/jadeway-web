@@ -116,7 +116,9 @@ export default function ShopperShell() {
                       ? "Shop"
                       : pathname.startsWith("/c/")
                         ? "Category"
-                        : brand.name;
+                        : pathname === "/search"
+                          ? "Search"
+                          : undefined;
     document.title = pageTitle(title);
   }, [pathname]);
 
@@ -268,7 +270,7 @@ export default function ShopperShell() {
                     ) : wallet.isPending ? (
                       <span
                         aria-label="Loading balance"
-                        className="inline-block h-4 w-16 animate-pulse rounded-sm bg-muted"
+                        className="inline-block h-4 w-16 rounded-sm skeleton"
                       />
                     ) : null}
                   </span>
@@ -480,7 +482,7 @@ export default function ShopperShell() {
           {isShopper && (
             <div className="border-t border-border py-1">
               <Link
-                to="/me?tab=addresses"
+                to="/me/addresses"
                 // Already on this URL the route does not change, so close the menu here.
                 onClick={() => setOpenPopover(null)}
                 className="block min-h-11 rounded-sm px-3 py-3 text-sm hover:bg-muted"
@@ -503,8 +505,8 @@ export default function ShopperShell() {
         tabIndex={-1}
         className={
           hideTabs
-            ? "w-full min-w-0"
-            : "w-full min-w-0 pb-[calc(var(--tabbar-h,0px)+env(safe-area-inset-bottom))] md:pb-0"
+            ? "route-content w-full min-w-0"
+            : "route-content w-full min-w-0 pb-[calc(var(--tabbar-h,0px)+env(safe-area-inset-bottom))] md:pb-0"
         }
       >
         <div

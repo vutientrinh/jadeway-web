@@ -326,7 +326,11 @@ export function AppShell() {
             </PopoverPanel>
           </Page>
         </header>
-        <main id="main-content" tabIndex={-1} className="w-full py-6 md:py-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="route-content w-full py-6 md:py-8"
+        >
           <Page width={pageWidth}>
             <Outlet />
           </Page>

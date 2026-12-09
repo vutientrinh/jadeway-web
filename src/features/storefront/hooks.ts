@@ -11,6 +11,7 @@ import { ApiError, request } from "../banking/client";
 import { useOptionalAuth } from "../banking/AuthContext";
 import type { Address, Wallet } from "../banking/types";
 import { useAddCartItem } from "../commerce/api";
+import { flyToCart } from "./flyToCart";
 import type {
   OrderDetail,
   PageResponse,
@@ -127,7 +128,9 @@ export function useQuickAdd() {
           setPicking(detail);
           return;
         }
+        const source = document.activeElement;
         await add.mutateAsync({ variantId: inStock[0].id, quantity: 1 });
+        flyToCart(source);
         addedToCartToast(product.name, navigate);
       } catch (error) {
         toast.error(errorMessage(error, "Could not add to cart."));

@@ -13,6 +13,7 @@ import { addedToCartToast, errorMessage } from "../hooks";
 import { Button } from "../../../components/ui/button";
 import { findVariant, type VariantSelection } from "../lib";
 import { PriceTag } from "./PriceTag";
+import { flyToCart } from "../flyToCart";
 import { QuantityStepper } from "./QuantityStepper";
 import { VariantPicker } from "./VariantPicker";
 
@@ -62,6 +63,7 @@ function QuickPickForm({
     setError(undefined);
     try {
       await add.mutateAsync({ variantId: variant.id, quantity: qty });
+      flyToCart(document.activeElement);
       addedToCartToast(product.name, navigate);
       onDone();
     } catch (err) {

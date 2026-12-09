@@ -23,14 +23,17 @@ import {
   useLocation,
   useNavigationType,
   useNavigate,
+  type Location,
   type RouteObject,
 } from "react-router-dom";
+import { MotionConfig } from "motion/react";
 import { toast, Toaster } from "sonner";
 
 import { Button } from "../components/ui/button";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { Illustration } from "../components/brand/Illustration";
 import { initializeTheme } from "./theme";
+import { useRouteTransition } from "./useRouteTransition";
 import { Page as LayoutPage } from "../components/layout/Page";
 import { AuthProvider, useAuth } from "../features/banking/AuthContext";
 import {
@@ -50,6 +53,7 @@ const BankLayout = lazy(() =>
 const AuthPage = lazy(() => import("../features/banking/AuthPage"));
 const ShopperShell = lazy(() => import("../features/banking/ShopperShell"));
 const Account = lazy(() => import("../features/banking/Account"));
+const MeHub = lazy(() => import("../features/banking/MeHub"));
 const WalletHome = lazy(() =>
   import("../features/banking/Wallet").then((m) => ({ default: m.WalletHome })),
 );
@@ -253,8 +257,7 @@ registerRoutePages([
   ...adminMarketplaceRoutes,
 ]);
 
-function ScrollManager() {
-  const location = useLocation();
+function ScrollManager({ location }: { location: Location }) {
   const navigationType = useNavigationType();
   const currentKey = useRef(location.key);
   const positions = useRef(new Map<string, number>());
@@ -358,176 +361,199 @@ function OfflineNotice() {
   );
 }
 export function App() {
+  const shownLocation = useRouteTransition();
   useEffect(() => {
     document.documentElement.dataset.density =
       localStorage.getItem("payment-density") ?? "comfortable";
     return initializeTheme();
   }, []);
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <ErrorBoundary>
-          <ScrollManager />
-          <Suspense
-            fallback={
-              <p role="status" className="p-8">
-                Loading…
-              </p>
-            }
-          >
-            <Routes>
-              {DevControls && (
-                <Route path="/dev/controls" element={<DevControls />} />
-              )}
-              <Route path="/login" element={<AuthPage mode="login" />} />
-              <Route path="/register" element={<AuthPage mode="register" />} />
-              <Route path="/verify-otp" element={<AuthPage mode="verify" />} />
-              <Route
-                path="/forgot-password"
-                element={<AuthPage mode="forgot" />}
-              />
-              <Route
-                path="/admin/login"
-                element={<AuthPage mode="login" staff />}
-              />{" "}
-              <Route
-                path="/admin/verify"
-                element={<AuthPage mode="verify" staff />}
-              />
-              <Route
-                path="/seller/login"
-                element={<AuthPage mode="login" seller />}
-              />
-              <Route
-                path="/seller/verify"
-                element={<AuthPage mode="verify" seller />}
-              />
-              <Route path="/" element={<ShopperShell />}>
-                {storefrontPublicRoutes.map((route) =>
-                  mountRoute(route, "storefront-public"),
+    <MotionConfig reducedMotion="user">
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <ErrorBoundary>
+            <ScrollManager location={shownLocation} />
+            <Suspense
+              fallback={
+                <p role="status" className="p-8">
+                  Loading…
+                </p>
+              }
+            >
+              <Routes location={shownLocation}>
+                {DevControls && (
+                  <Route path="/dev/controls" element={<DevControls />} />
                 )}
-                <Route path="help" element={<HelpPage />} />
-                <Route path="legal/terms" element={<TermsPage />} />
-                <Route path="legal/privacy" element={<PrivacyPage />} />
+                <Route path="/login" element={<AuthPage mode="login" />} />
+                <Route
+                  path="/register"
+                  element={<AuthPage mode="register" />}
+                />
+                <Route
+                  path="/verify-otp"
+                  element={<AuthPage mode="verify" />}
+                />
+                <Route
+                  path="/forgot-password"
+                  element={<AuthPage mode="forgot" />}
+                />
+                <Route
+                  path="/admin/login"
+                  element={<AuthPage mode="login" staff />}
+                />{" "}
+                <Route
+                  path="/admin/verify"
+                  element={<AuthPage mode="verify" staff />}
+                />
+                <Route
+                  path="/seller/login"
+                  element={<AuthPage mode="login" seller />}
+                />
+                <Route
+                  path="/seller/verify"
+                  element={<AuthPage mode="verify" seller />}
+                />
+                <Route path="/" element={<ShopperShell />}>
+                  {storefrontPublicRoutes.map((route) =>
+                    mountRoute(route, "storefront-public"),
+                  )}
+                  <Route path="help" element={<HelpPage />} />
+                  <Route path="legal/terms" element={<TermsPage />} />
+                  <Route path="legal/privacy" element={<PrivacyPage />} />
 
-                <Route element={<ShopperOnly />}>
-                  {storefrontShopperRoutes.map((route) =>
-                    mountRoute(route, "storefront-shopper"),
+                  <Route element={<ShopperOnly />}>
+                    {storefrontShopperRoutes.map((route) =>
+                      mountRoute(route, "storefront-shopper"),
+                    )}
+
+                    <Route path="me" element={<MeHub />} />
+                    <Route
+                      path="me/profile"
+                      element={<Account section="profile" />}
+                    />
+                    <Route
+                      path="me/addresses"
+                      element={<Account section="addresses" />}
+                    />
+                    <Route
+                      path="me/verify"
+                      element={<Account section="verification" />}
+                    />
+                    <Route
+                      path="me/security"
+                      element={<Navigate to="/me/profile" replace />}
+                    />
+                  </Route>
+                  <Route path="*" element={<ShopperNotFound />} />
+                </Route>
+                <Route element={<Guard />}>
+                  <Route path="wallet" element={<WalletHome />} />
+                  <Route path="wallet/top-up" element={<TopUpForm />} />
+                  <Route path="wallet/top-up/:id" element={<TopUpStatus />} />
+                  <Route path="wallet/send" element={<Send />} />
+                  <Route path="wallet/statement" element={<Statement />} />
+                  <Route path="wallet/tx/:id" element={<TransactionDetail />} />
+                  <Route path="wallet/receipt/:id" element={<Receipt />} />
+                  <Route path="wallet/qr" element={<MyQr />} />
+                  <Route path="notifications" element={<NotificationsPage />} />
+                </Route>
+                <Route path="/admin" element={<Guard staff />}>
+                  <Route index element={<Dashboard />} />
+                  <Route path="settings" element={<DemoSettings />} />
+                  <Route
+                    path="wallets"
+                    element={<AdminBanking page="wallets" />}
+                  />
+                  <Route
+                    path="wallets/:id"
+                    element={<AdminBanking page="wallet-detail" />}
+                  />
+                  <Route
+                    path="transfers"
+                    element={<AdminBanking page="operations" />}
+                  />
+                  <Route
+                    path="ledger"
+                    element={<AdminBanking page="ledger" />}
+                  />
+                  <Route
+                    path="ledger/journals/:id"
+                    element={<AdminBanking page="journal-detail" />}
+                  />
+                  <Route path="audit" element={<AdminBanking page="audit" />} />
+                  <Route
+                    path="profile"
+                    element={<Navigate to="/admin/settings" replace />}
+                  />
+                  <Route
+                    path="customers"
+                    element={<CatalogPage kind="customers" />}
+                  />
+                  <Route path="customers/:id" element={<CustomerDetail />} />
+                  <Route
+                    path="products"
+                    element={<CatalogPage kind="products" />}
+                  />
+                  <Route path="events" element={<EventMonitor />} />
+                  <Route
+                    path="orders"
+                    element={<TransactionList kind="orders" />}
+                  />
+                  <Route path="orders/new" element={<OrderForm />} />
+                  <Route path="orders/:id" element={<OrderDetail />} />
+                  <Route
+                    path="payments"
+                    element={<TransactionList kind="payments" />}
+                  />
+                  <Route path="payments/new" element={<PaymentForm />} />
+                  <Route path="payments/:id" element={<PaymentDetail />} />
+                  {adminMarketplaceRoutes.map((route) =>
+                    mountRoute(route, "admin-marketplace"),
                   )}
 
-                  <Route path="me" element={<Account />} />
-                  <Route path="me/verify" element={<Account verify />} />
-                  <Route
-                    path="me/addresses"
-                    element={<Navigate to="/me?tab=addresses" replace />}
-                  />
-                  <Route
-                    path="me/security"
-                    element={<Navigate to="/me" replace />}
-                  />
+                  <Route path="*" element={<Page title="Page not found" />} />
                 </Route>
-                <Route path="*" element={<ShopperNotFound />} />
-              </Route>
-              <Route element={<Guard />}>
-                <Route path="wallet" element={<WalletHome />} />
-                <Route path="wallet/top-up" element={<TopUpForm />} />
-                <Route path="wallet/top-up/:id" element={<TopUpStatus />} />
-                <Route path="wallet/send" element={<Send />} />
-                <Route path="wallet/statement" element={<Statement />} />
-                <Route path="wallet/tx/:id" element={<TransactionDetail />} />
-                <Route path="wallet/receipt/:id" element={<Receipt />} />
-                <Route path="wallet/qr" element={<MyQr />} />
-                <Route path="notifications" element={<NotificationsPage />} />
-              </Route>
-              <Route path="/admin" element={<Guard staff />}>
-                <Route index element={<Dashboard />} />
-                <Route path="settings" element={<DemoSettings />} />
-                <Route
-                  path="wallets"
-                  element={<AdminBanking page="wallets" />}
-                />
-                <Route
-                  path="wallets/:id"
-                  element={<AdminBanking page="wallet-detail" />}
-                />
-                <Route
-                  path="transfers"
-                  element={<AdminBanking page="operations" />}
-                />
-                <Route path="ledger" element={<AdminBanking page="ledger" />} />
-                <Route
-                  path="ledger/journals/:id"
-                  element={<AdminBanking page="journal-detail" />}
-                />
-                <Route path="audit" element={<AdminBanking page="audit" />} />
-                <Route
-                  path="profile"
-                  element={<Navigate to="/admin/settings" replace />}
-                />
-                <Route
-                  path="customers"
-                  element={<CatalogPage kind="customers" />}
-                />
-                <Route path="customers/:id" element={<CustomerDetail />} />
-                <Route
-                  path="products"
-                  element={<CatalogPage kind="products" />}
-                />
-                <Route path="events" element={<EventMonitor />} />
-                <Route
-                  path="orders"
-                  element={<TransactionList kind="orders" />}
-                />
-                <Route path="orders/new" element={<OrderForm />} />
-                <Route path="orders/:id" element={<OrderDetail />} />
-                <Route
-                  path="payments"
-                  element={<TransactionList kind="payments" />}
-                />
-                <Route path="payments/new" element={<PaymentForm />} />
-                <Route path="payments/:id" element={<PaymentDetail />} />
-                {adminMarketplaceRoutes.map((route) =>
-                  mountRoute(route, "admin-marketplace"),
+                {[
+                  "customers",
+                  "products",
+                  "orders",
+                  "payments",
+                  "events",
+                  "settings",
+                  "profile",
+                ].map((p) => (
+                  <Route
+                    key={p}
+                    path={`/${p}/*`}
+                    element={<LegacyRedirect />}
+                  />
+                ))}
+                {sellerRoutes.map((route) =>
+                  mountRoute(route, "seller-root", true),
                 )}
-
-                <Route path="*" element={<Page title="Page not found" />} />
-              </Route>
-              {[
-                "customers",
-                "products",
-                "orders",
-                "payments",
-                "events",
-                "settings",
-                "profile",
-              ].map((p) => (
-                <Route key={p} path={`/${p}/*`} element={<LegacyRedirect />} />
-              ))}
-              {sellerRoutes.map((route) =>
-                mountRoute(route, "seller-root", true),
-              )}
-              <Route element={<GuardAny />}>
-                <Route path="/bank-sim" element={<BankLayout />}>
-                  <Route index element={<BankConsole page="accounts" />} />
-                  <Route
-                    path="transfer"
-                    element={<BankConsole page="transfer" />}
-                  />
-                  <Route
-                    path="failures"
-                    element={<BankConsole page="failures" />}
-                  />
-                  <Route path="*" element={<BankConsole page="accounts" />} />
+                <Route element={<GuardAny />}>
+                  <Route path="/bank-sim" element={<BankLayout />}>
+                    <Route index element={<BankConsole page="accounts" />} />
+                    <Route
+                      path="transfer"
+                      element={<BankConsole page="transfer" />}
+                    />
+                    <Route
+                      path="failures"
+                      element={<BankConsole page="failures" />}
+                    />
+                    <Route path="*" element={<BankConsole page="accounts" />} />
+                  </Route>
                 </Route>
-              </Route>
-              <Route path="*" element={<Page title="Page not found" />} />
-            </Routes>
-          </Suspense>
-        </ErrorBoundary>
-        <OfflineNotice />
-        <Toaster />
-        {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
-      </AuthProvider>
-    </QueryClientProvider>
+                <Route path="*" element={<Page title="Page not found" />} />
+              </Routes>
+            </Suspense>
+          </ErrorBoundary>
+          <OfflineNotice />
+          <Toaster />
+          {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
+        </AuthProvider>
+      </QueryClientProvider>
+    </MotionConfig>
   );
 }

@@ -18,10 +18,10 @@ export function DialogContent({
   const opener = useRef<HTMLElement | null>(null);
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-foreground/40" />
+      <DialogPrimitive.Overlay className="motion-overlay fixed inset-0 z-40 bg-foreground/40" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed z-50 left-1/2 top-1/2 w-[min(90vw,32rem)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-popover p-6 text-card-foreground [box-shadow:var(--elevation-2)]",
+          "motion-dialog fixed z-50 left-1/2 top-1/2 w-[min(90vw,32rem)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-popover p-6 text-card-foreground [box-shadow:var(--elevation-2)]",
           className,
         )}
         onOpenAutoFocus={(event) => {
