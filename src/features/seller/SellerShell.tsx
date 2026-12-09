@@ -7,6 +7,7 @@ import {
 } from "react-router-dom";
 import { Button, IconButton } from "../../components/ui/button";
 import { Page } from "../../components/layout/Page";
+import { useAreaTitle } from "../../app/titles";
 import { ThemeSwitch } from "../../components/layout/ThemeSwitch";
 import { PopoverPanel } from "../../components/PopoverPanel";
 import { Logo } from "@/components/brand/Logo";
@@ -34,6 +35,7 @@ const links = [
 ];
 export function SellerShell() {
   const { pathname } = useLocation();
+  useAreaTitle("Seller Center", links);
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const settings = useSellerSettings();

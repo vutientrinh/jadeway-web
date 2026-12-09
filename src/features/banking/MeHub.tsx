@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Money } from "../../components/shared";
+import { initials } from "../../lib/initials";
 import { Button, IconButton } from "../../components/ui/button";
 import { ThemeSwitch } from "../../components/layout/ThemeSwitch";
 import { useOrderSummary, useUnreadCount } from "../commerce/api";
@@ -33,18 +34,6 @@ const orderStrip: {
   { key: "toReceive", label: "To receive", status: "SHIPPING" },
   { key: "toConfirm", label: "To confirm", status: "DELIVERED" },
 ];
-
-function initials(name: string) {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join("") || "U"
-  );
-}
 
 const rowClass =
   "flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-3";
@@ -109,7 +98,7 @@ export default function MeHub() {
           aria-hidden="true"
           className="grid size-16 shrink-0 place-items-center rounded-full bg-primary/10 text-xl font-semibold text-primary"
         >
-          {initials(user?.fullName ?? "")}
+          {initials(user?.fullName || user?.phone || "")}
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate text-2xl font-semibold">
@@ -204,13 +193,13 @@ export default function MeHub() {
               <div className="mt-2 flex gap-2">
                 <Link
                   to="/wallet/top-up"
-                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-md bg-primary sm:flex-none sm:min-w-28 px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
                 >
                   Top up
                 </Link>
                 <Link
                   to="/wallet/send"
-                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-md border border-input sm:flex-none sm:min-w-28 px-4 text-sm font-medium hover:bg-muted"
                 >
                   Send
                 </Link>

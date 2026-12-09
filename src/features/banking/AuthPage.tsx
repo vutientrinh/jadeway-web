@@ -54,6 +54,21 @@ export default function AuthPage({
   };
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    // `noValidate` on the form: native bubbles do not show for autofilled fields, so validate here
+    // from the DOM (which has the autofilled values) and say what is wrong.
+    const invalid = Array.from(e.currentTarget.elements).find(
+      (el): el is HTMLInputElement =>
+        el instanceof HTMLInputElement && !el.checkValidity(),
+    );
+    if (invalid) {
+      setError(
+        invalid.validity.valueMissing
+          ? "Fill in all required fields."
+          : invalid.validationMessage || "Check the highlighted field.",
+      );
+      invalid.focus();
+      return;
+    }
     setBusy(true);
     setError("");
     const form = new FormData(e.currentTarget);
@@ -193,7 +208,7 @@ export default function AuthPage({
       <div className="mx-auto max-w-[440px]">
         <h1 className="text-h2 font-semibold">{title}</h1>
         <p className="mt-2 text-sm text-muted-foreground">Demo environment</p>
-        <form onSubmit={submit} className="mt-6 space-y-4">
+        <form onSubmit={submit} noValidate className="mt-6 space-y-4">
           {mode === "login" && (
             <Field
               label={staff ? "Staff login" : seller ? "Seller login" : "Phone"}
@@ -229,7 +244,8 @@ export default function AuthPage({
                   name="password"
                   type="password"
                   fieldSize="lg"
-                  value={password}
+                  // Uncontrolled: a browser-autofilled value reaches the DOM without a React
+                  // change event, and a controlled `value=""` would hide it from the form.
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete={
                     mode === "login" ? "current-password" : "new-password"

@@ -15,6 +15,7 @@ import type {
   ShopperNotification,
   ShopperOrderTab,
 } from "../../features/commerce/types";
+import { slugify } from "./catalog-content";
 import { getDB, saveDB } from "./db";
 import { identity, bankingData } from "./auth";
 import { SELLER_USER_IDS } from "./seed";
@@ -33,6 +34,13 @@ const path = (value: string) => `${API}${value}`;
 const id = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 const money = (value: Big.BigSource) => new Big(value).toFixed(0);
+/** Readable slug from the name; a number is appended when it is already taken. */
+function uniqueSlug(taken: string[], name: string) {
+  const base = slugify(name) || "product";
+  let slug = base;
+  for (let n = 2; taken.includes(slug); n++) slug = `${base}-${n}`;
+  return slug;
+}
 const bad = (status: number, detail: string) =>
   HttpResponse.json(
     {
@@ -1295,7 +1303,10 @@ export const commerceHandlers = [
     const variants = input.variants.map((v) => ({ ...v, id: v.id ?? id() }));
     const product: ProductDetail = {
       id: id(),
-      slug: `product-${id()}`,
+      slug: uniqueSlug(
+        db.products.map((p) => p.slug),
+        input.name,
+      ),
       name: input.name,
       imageUrl: input.images[0] ?? "",
       price: variants[0].price,

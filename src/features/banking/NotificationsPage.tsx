@@ -93,10 +93,7 @@ export default function NotificationsPage() {
       {list.isPending ? (
         <div role="status" aria-label="Loading notifications" className="mt-6">
           {[0, 1, 2, 3].map((row) => (
-            <div
-              key={row}
-              className="my-2 h-14 rounded-sm skeleton"
-            />
+            <div key={row} className="my-2 h-14 rounded-sm skeleton" />
           ))}
         </div>
       ) : list.isError ? (

@@ -31,6 +31,7 @@ import { MAX_IMAGE_BYTES, readImage } from "./image-utils";
 import { MoneyInput } from "./MoneyInput";
 import { useUnsavedGuard } from "./useUnsavedGuard";
 import { SaveStatus } from "./SaveStatus";
+import { SegmentedControl } from "../../components/ui/segmented-control";
 import { toast } from "sonner";
 import {
   compareAtTooLow,
@@ -512,29 +513,24 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
 
       <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid min-w-0 grid-cols-1 content-start gap-5">
-          <nav
-            aria-label="Product form sections"
-            className="sticky top-16 z-20 flex gap-2 overflow-x-auto bg-background py-2 text-sm"
-          >
-            {SECTIONS.map(([id, label]) => (
-              <a
-                key={id}
-                href={`#${id}`}
-                aria-current={activeSection === id ? "true" : undefined}
-                onClick={(event) => {
-                  // Scroll here: a hash change would reach the app's scroll
-                  // manager as a history move and jump back to the top.
-                  event.preventDefault();
-                  setActiveSection(id);
-                  jumping.current = true;
-                  document.getElementById(id)?.scrollIntoView?.();
-                }}
-                className={`inline-flex min-h-11 shrink-0 items-center rounded-md border px-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${activeSection === id ? "border-primary bg-muted font-semibold" : "border-border hover:bg-muted"}`}
-              >
-                {label}
-              </a>
-            ))}
-          </nav>
+          <div className="sticky top-16 z-20 bg-background py-2">
+            <SegmentedControl
+              mode="nav"
+              label="Product form sections"
+              value={activeSection}
+              onValueChange={(id) => {
+                // Scroll here: a hash change would reach the app's scroll
+                // manager as a history move and jump back to the top.
+                setActiveSection(id);
+                jumping.current = true;
+                document.getElementById(id)?.scrollIntoView?.();
+              }}
+              segments={SECTIONS.map(([id, label]) => ({
+                value: id,
+                label,
+              }))}
+            />
+          </div>
 
           <section id="basic-info" className={sectionClass}>
             <h2 className="text-lg font-semibold">Basic info</h2>

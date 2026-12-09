@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "../../../components/ui/button";
 import { ShoppingCart, Truck } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useDocumentTitle } from "../../../app/titles";
 import { toast } from "sonner";
 import { ApiError } from "../../banking/client";
 import { ErrorState } from "../../../components/shared";
@@ -31,6 +32,7 @@ import { Amount } from "../components/Amount";
 export default function ProductPage() {
   const { slug = "" } = useParams();
   const product = useProduct(slug);
+  useDocumentTitle(product.data?.name ?? "Product");
   if (product.isError) {
     if (product.error instanceof ApiError && product.error.status === 404)
       return (

@@ -36,6 +36,39 @@ function prefersReducedMotion() {
 }
 
 /**
+ * Nav mode scrolls sideways when the tabs do not fit; fade the clipped edge so the cut-off tab
+ * reads as "more this way" instead of a layout bug.
+ */
+function useScrollEdges() {
+  const navRef = useRef<HTMLElement>(null);
+  const [edges, setEdges] = useState({ start: false, end: false });
+  const updateEdges = useCallback(() => {
+    const el = navRef.current;
+    if (!el) return;
+    const start = Math.abs(el.scrollLeft) > 1;
+    const end = Math.abs(el.scrollLeft) + el.clientWidth < el.scrollWidth - 1;
+    setEdges((prev) =>
+      prev.start === start && prev.end === end ? prev : { start, end },
+    );
+  }, []);
+  useLayoutEffect(() => {
+    updateEdges();
+    if (typeof ResizeObserver === "undefined" || !navRef.current) return;
+    const observer = new ResizeObserver(updateEdges);
+    observer.observe(navRef.current);
+    return () => observer.disconnect();
+  }, [updateEdges]);
+  const fade = (on: boolean) => (on ? "transparent, #000 28px" : "#000, #000");
+  const edgeMask =
+    edges.start || edges.end
+      ? {
+          maskImage: `linear-gradient(to right, ${fade(edges.start)}, #000 calc(100% - 28px), ${edges.end ? "transparent" : "#000"})`,
+        }
+      : undefined;
+  return { navRef, updateEdges, edgeMask };
+}
+
+/**
  * One pill that slides to the selected segment (transform + width, 200 ms). Measured from the
  * segments' `offsetLeft` / `offsetWidth` relative to the track, so it is RTL safe. First paint,
  * resize and font load place it without animation; reduced motion is always instant.
@@ -121,6 +154,7 @@ export function SegmentedControl({
     items: itemRefs,
     style: indicatorStyle,
   } = useSlidingIndicator(selectedIndex, segments.length);
+  const { navRef, updateEdges, edgeMask } = useScrollEdges();
   const onKeyDown = (event: KeyboardEvent) => {
     if (!radio) return;
     const keys: Record<string, number> = {
@@ -240,6 +274,9 @@ export function SegmentedControl({
   ) : (
     <nav
       aria-label={label}
+      ref={navRef}
+      onScroll={updateEdges}
+      style={edgeMask}
       className={cn(
         "relative -mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden",
         className,

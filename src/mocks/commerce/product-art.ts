@@ -52,6 +52,29 @@ const categoryArt: Record<
   },
 };
 
+/** Product-type glyphs where the category glyph would be the wrong object (keyed by leaf slug). */
+const leafGlyph: Record<string, string> = {
+  "electronics-audio":
+    '<path d="M226 330v-48a94 94 0 0 1 188 0v48"/><rect x="204" y="320" width="48" height="84" rx="20"/><rect x="388" y="320" width="48" height="84" rx="20"/>',
+  "electronics-laptops":
+    '<rect x="234" y="206" width="172" height="118" rx="12"/><path d="M200 366h240l-18-42H218z"/>',
+  "electronics-wearables":
+    '<rect x="268" y="230" width="104" height="120" rx="28"/><path d="M290 230l10-52h40l10 52M290 350l10 52h40l10-52M320 262v28l20 14"/>',
+  "electronics-accessories":
+    '<rect x="264" y="178" width="112" height="224" rx="24"/><path d="M332 236l-24 44h28l-24 44"/>',
+  "home-kitchen": '<circle cx="296" cy="290" r="82"/><path d="M378 290h82"/>',
+  "home-lighting":
+    '<path d="M320 190a82 82 0 0 0-42 152v30h84v-30A82 82 0 0 0 320 190z"/><path d="M290 400h60"/>',
+  "fashion-shoes":
+    '<path d="M200 330c0-30 28-26 50-48l30 24c20 14 70 8 92 18 28 12 42 28 42 54H200z"/><path d="M200 384h224"/>',
+  "fashion-bags":
+    '<path d="M236 260h168l16 140H220z"/><path d="M276 260v-20a44 44 0 0 1 88 0v20"/>',
+  "sports-camping":
+    '<path d="M200 392 320 190l120 202z"/><path d="M320 190v202M280 392l40-70 40 70"/>',
+  "sports-cycling":
+    '<path d="M214 330c0-80 48-134 108-134s104 54 104 134z"/><path d="M214 358h212M280 214v116M330 202v128M380 218v112"/>',
+};
+
 const variants = [
   { rotation: -5, orbitX: 104, orbitY: 104 },
   { rotation: 3, orbitX: 440, orbitY: 136 },
@@ -59,8 +82,14 @@ const variants = [
   { rotation: -3, orbitX: 112, orbitY: 442 },
 ];
 
-function image(category: string, productIndex: number, imageIndex: number) {
-  const art = categoryArt[category] ?? categoryArt.electronics;
+function image(
+  category: string,
+  productIndex: number,
+  imageIndex: number,
+  leaf?: string,
+) {
+  const base = categoryArt[category] ?? categoryArt.electronics;
+  const art = { ...base, glyph: (leaf && leafGlyph[leaf]) || base.glyph };
   const variant = variants[(productIndex + imageIndex) % variants.length];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img">
     <defs>
@@ -93,8 +122,12 @@ function image(category: string, productIndex: number, imageIndex: number) {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-export function productArtwork(category: string, productIndex: number) {
+export function productArtwork(
+  category: string,
+  productIndex: number,
+  leaf?: string,
+) {
   return Array.from({ length: 4 }, (_, imageIndex) =>
-    image(category, productIndex, imageIndex),
+    image(category, productIndex, imageIndex, leaf),
   );
 }

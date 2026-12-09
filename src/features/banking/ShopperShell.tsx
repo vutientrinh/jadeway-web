@@ -1,3 +1,5 @@
+import { initials } from "../../lib/initials";
+import type { ReactNode } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Button, IconButton } from "../../components/ui/button";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -60,7 +62,12 @@ function exactCurrent(to: string, pathname: string) {
   return pathname === to ? "page" : undefined;
 }
 
-export default function ShopperShell() {
+/** `children` replaces the routed page (used to frame the access-denied page in the storefront shell). */
+export default function ShopperShell({
+  children,
+}: {
+  children?: ReactNode;
+} = {}) {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -110,15 +117,15 @@ export default function ShopperShell() {
                 ? "Account"
                 : pathname.startsWith("/wallet")
                   ? "Wallet"
-                  : pathname.startsWith("/p/")
-                    ? "Product"
-                    : pathname.startsWith("/shop/")
-                      ? "Shop"
-                      : pathname.startsWith("/c/")
-                        ? "Category"
-                        : pathname === "/search"
-                          ? "Search"
-                          : undefined;
+                  : pathname.startsWith("/shop/")
+                    ? "Shop"
+                    : pathname.startsWith("/c/")
+                      ? "Category"
+                      : pathname === "/search"
+                        ? "Search"
+                        : undefined;
+    // The product page names itself with the product, once it has loaded.
+    if (pathname.startsWith("/p/")) return;
     document.title = pageTitle(title);
   }, [pathname]);
 
@@ -333,7 +340,7 @@ export default function ShopperShell() {
                 }
                 className={`size-11 rounded-full font-semibold ${isMeSection(pathname) ? "border-primary" : ""}`}
               >
-                {(user.fullName || user.phone || "U").slice(0, 1).toUpperCase()}
+                {initials(user.fullName || user.phone || "U")}
               </IconButton>
             ) : (
               <div className="hidden shrink-0 items-center gap-1 min-[768px]:flex">
@@ -387,7 +394,7 @@ export default function ShopperShell() {
               }
               className="ml-auto size-11 rounded-full font-semibold"
             >
-              {(user.fullName || user.phone || "U").slice(0, 1).toUpperCase()}
+              {initials(user.fullName || user.phone || "U")}
             </IconButton>
           )}
           {isSellerOrStaff && (
@@ -517,11 +524,9 @@ export default function ShopperShell() {
           }
         >
           {pathname === "/me" || pathname.startsWith("/wallet") ? (
-            <Page width={mainWidth}>
-              <Outlet />
-            </Page>
+            <Page width={mainWidth}>{children ?? <Outlet />}</Page>
           ) : (
-            <Outlet />
+            (children ?? <Outlet />)
           )}
         </div>
       </main>

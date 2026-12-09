@@ -18,7 +18,7 @@ export type CardProduct = ProductSummary & { variantCount?: number };
  *
  * - `href` makes image + title a link; without it they are plain text (preview).
  * - `onAddToCart` renders a live button; `showAction` renders the same button disabled
- *   (label "Add to cart" / "Choose options" from `variantCount`) for previews.
+ *   (label "Add to cart" / "Options" from `variantCount`) for previews.
  */
 export function ProductCardView({
   product,
@@ -90,7 +90,7 @@ export function ProductCardView({
             (product.inStock ? (
               <Button
                 variant="soft"
-                className="w-full"
+                className="w-full min-w-0 px-2"
                 disabled={adding || !onAddToCart}
                 aria-label={
                   choose
@@ -104,7 +104,7 @@ export function ProductCardView({
                 ) : (
                   <ShoppingCart size={16} aria-hidden="true" />
                 )}
-                {adding ? "Adding…" : choose ? "Choose options" : "Add to cart"}
+                {adding ? "Adding…" : choose ? "Options" : "Add to cart"}
               </Button>
             ) : (
               <Button

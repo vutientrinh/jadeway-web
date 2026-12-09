@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { IconButton } from "../../../components/ui/button";
 import { Checkbox } from "../../../components/ui/checkbox";
 import { Field } from "../../../components/ui/field";
-import { Input } from "../../../components/ui/input";
+import { DateField } from "../../../components/ui/date-field";
 import { Select } from "../../../components/ui/select";
 import type { ColumnDef } from "@tanstack/react-table";
 import { TriangleAlert } from "lucide-react";
@@ -224,15 +224,13 @@ export default function OrdersPage() {
             </Select>
           </Field>
           <Field label="From" className="w-40">
-            <Input
-              type="date"
+            <DateField
               value={get("from")}
               onChange={(e) => update("from", e.target.value)}
             />
           </Field>
           <Field label="To" className="w-40">
-            <Input
-              type="date"
+            <DateField
               value={get("to")}
               onChange={(e) => update("to", e.target.value)}
             />

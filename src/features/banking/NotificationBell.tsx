@@ -121,10 +121,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
       {list.isPending ? (
         <div role="status" aria-label="Loading notifications" className="mt-3">
           {[0, 1, 2].map((row) => (
-            <div
-              key={row}
-              className="my-2 h-10 rounded-sm skeleton"
-            />
+            <div key={row} className="my-2 h-10 rounded-sm skeleton" />
           ))}
         </div>
       ) : list.isError ? (

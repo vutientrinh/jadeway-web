@@ -32,6 +32,7 @@ import { toast, Toaster } from "sonner";
 import { Button } from "../components/ui/button";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { Illustration } from "../components/brand/Illustration";
+import { RouteFallback } from "../components/RouteFallback";
 import { initializeTheme } from "./theme";
 import { useRouteTransition } from "./useRouteTransition";
 import { Page as LayoutPage } from "../components/layout/Page";
@@ -137,29 +138,41 @@ const queryClient = new QueryClient({
     mutations: { retry: false },
   },
 });
+/** Where each kind of account belongs, for the access-denied page. */
+function homeFor(roles: string[] | undefined) {
+  if (roles?.some((r) => ["ADMIN", "FINANCE", "SUPPORT"].includes(r)))
+    return {
+      to: "/admin",
+      label: "Go to the admin workspace",
+      hint: "Staff accounts use the admin workspace.",
+    };
+  if (roles?.some((r) => r.startsWith("SELLER_")))
+    return {
+      to: "/seller",
+      label: "Go to Seller Center",
+      hint: "Seller accounts manage their shop in Seller Center.",
+    };
+  return {
+    to: "/wallet",
+    label: "Go to your wallet",
+    hint: "Shopper accounts use the storefront and the wallet.",
+  };
+}
 function AccessDenied() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
-  const hasStaffAccess = user?.roles.some((role) =>
-    ["ADMIN", "FINANCE", "SUPPORT"].includes(role),
-  );
-  const destination = hasStaffAccess ? "/admin" : "/wallet";
-  const area = hasStaffAccess ? "admin workspace" : "wallet";
+  const home = homeFor(user?.roles);
   return (
-    <main className="py-8">
-      <LayoutPage width="narrow" className="space-y-4">
+    <ShopperShell>
+      <LayoutPage width="narrow" className="space-y-4 py-8 md:py-12">
         <h1 className="text-h2 font-semibold">Access denied</h1>
         <p className="text-muted-foreground">
           Signed in as {user?.fullName ?? user?.phone ?? "Unknown user"}.
         </p>
-        <p>
-          {user?.roles.includes("SHOPPER")
-            ? "This account does not have access to this area."
-            : "Sign in with a shopper account to buy."}
-        </p>
+        <p>This account does not have access to this area. {home.hint}</p>
         <div className="flex flex-wrap gap-3">
           <Button asChild size="lg">
-            <Link to={destination}>Go to your {area}</Link>
+            <Link to={home.to}>{home.label}</Link>
           </Button>
           <Button
             variant="secondary"
@@ -174,13 +187,13 @@ function AccessDenied() {
           </Button>
         </div>
       </LayoutPage>
-    </main>
+    </ShopperShell>
   );
 }
 function Guard({ staff = false }: { staff?: boolean }) {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <p role="status">Restoring session…</p>;
+  if (loading) return <RouteFallback label="Restoring session" />;
   if (!user)
     return (
       <Navigate
@@ -197,7 +210,7 @@ function Guard({ staff = false }: { staff?: boolean }) {
 function ShopperOnly() {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <p role="status">Restoring session…</p>;
+  if (loading) return <RouteFallback label="Restoring session" />;
   return user?.roles.includes("SHOPPER") ? (
     <Outlet />
   ) : user ? (
@@ -213,7 +226,7 @@ function ShopperOnly() {
 function SellerGuard({ children }: { children: import("react").ReactNode }) {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <p role="status">Restoring session…</p>;
+  if (loading) return <RouteFallback label="Restoring session" />;
   if (!user)
     return (
       <Navigate
@@ -325,13 +338,21 @@ function mountRoute(
 }
 function LegacyRedirect() {
   const location = useLocation();
+  const { user } = useAuth();
+  const isStaff = user?.roles.some((r) =>
+    ["ADMIN", "FINANCE", "SUPPORT"].includes(r),
+  );
+  // `/products/<slug>` is an old storefront-style link: send everyone but staff to the product page.
+  const product = /^\/products\/([^/]+)\/?$/.exec(location.pathname);
+  if (product && !isStaff)
+    return <Navigate replace to={`/p/${product[1]}${location.search}`} />;
   return (
     <Navigate replace to={`/admin${location.pathname}${location.search}`} />
   );
 }
 function GuardAny() {
   const { user, loading } = useAuth();
-  if (loading) return <p role="status">Restoring session…</p>;
+  if (loading) return <RouteFallback label="Restoring session" />;
   return user ? <Outlet /> : <Navigate to="/login" replace />;
 }
 function OfflineNotice() {
@@ -373,13 +394,7 @@ export function App() {
         <AuthProvider>
           <ErrorBoundary>
             <ScrollManager location={shownLocation} />
-            <Suspense
-              fallback={
-                <p role="status" className="p-8">
-                  Loading…
-                </p>
-              }
-            >
+            <Suspense fallback={<RouteFallback />}>
               <Routes location={shownLocation}>
                 {DevControls && (
                   <Route path="/dev/controls" element={<DevControls />} />
