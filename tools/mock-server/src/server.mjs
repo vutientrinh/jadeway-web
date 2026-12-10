@@ -1,10 +1,11 @@
 import { createServer as createHttpServer } from 'node:http';
 import { mkdir, readFile } from 'node:fs/promises';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { webcrypto } from 'node:crypto';
 import { getResponse } from 'msw';
+import { checkAttachments, handleUploadRoute, isUploadBytesPath, MAX_UPLOAD_BODY, resetUploads, seedUpload, uploadUrl } from './uploads.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const storageFile = resolve(root, '.data', 'local-storage.json');
@@ -41,7 +42,35 @@ export async function resetMocks() {
   resetBanking();
   resetCommerceDB();
   resetAdminMarketplace();
+  resetUploads();
+  seedVideoUpload();
   return { ok: true };
+}
+
+/**
+ * Demo video for the PDP: set `MOCK_SEED_VIDEO=<path to an .mp4>` (and optionally `MOCK_SEED_VIDEO_SECONDS`, default 3) and the
+ * first catalog product's detail carries `video: {url, posterUrl, durationSeconds}`. There are no binary assets in the repo,
+ * so nothing is seeded without that variable (uploads contract §5).
+ */
+function seedVideoUpload() {
+  const file = process.env.MOCK_SEED_VIDEO;
+  if (!file) return;
+  try { seedUpload('seed-video', { contentType: 'video/mp4', bytes: readFileSync(file) }); } catch { console.error(`MOCK_SEED_VIDEO: cannot read ${file}`); }
+}
+seedVideoUpload();
+let seedVideoSlug;
+
+async function withSeedVideo(response, origin) {
+  if (!process.env.MOCK_SEED_VIDEO || !response.ok) return response;
+  const product = await response.clone().json();
+  if (!seedVideoSlug) {
+    const list = await getResponse(handlers, new Request('http://localhost:4010/api/catalog/products?page=0&size=1'));
+    seedVideoSlug = (await list?.json())?.content?.[0]?.slug ?? '';
+  }
+  if (product?.slug !== seedVideoSlug) return response;
+  const poster = product.images?.[0] ?? product.imageUrl ?? '';
+  const video = { url: uploadUrl(origin, 'seed-video'), posterUrl: poster, durationSeconds: Number(process.env.MOCK_SEED_VIDEO_SECONDS ?? 3) };
+  return new Response(JSON.stringify({ ...product, video }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
 export async function handleRequest(method, url, headers = {}, body) {
@@ -51,6 +80,53 @@ export async function handleRequest(method, url, headers = {}, body) {
     return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
   if (method === 'OPTIONS') return new Response(null, { status: 204 });
+  const origin = `http://${headers instanceof Headers ? headers.get('host') ?? 'localhost:4010' : headers.host ?? 'localhost:4010'}`;
+  const headerBag = headers instanceof Headers ? headers : new Headers(headers);
+  const uploadResponse = await handleUploadRoute(method, requestUrl.pathname, headerBag, body, origin, (bag) => currentUser(bag));
+  if (uploadResponse) return uploadResponse;
+  if (method === 'POST' && requestUrl.pathname === '/api/me/returns') {
+    const checked = await attachReturnPhotos(headerBag, body, origin);
+    if (checked?.error) return checked.error;
+    if (checked) {
+      const rewritten = new Headers(headerBag);
+      rewritten.delete('content-length');
+      const response = await forward(method, requestUrl, rewritten, checked.body);
+      if (response.ok) checked.commit();
+      return response;
+    }
+  }
+  const response = await forward(method, requestUrl, headers, body);
+  return method === 'GET' && /^\/api\/catalog\/products\/[^/]+$/.test(requestUrl.pathname) ? withSeedVideo(response, origin) : response;
+}
+
+/** Who is calling: `{ id, roles }` from `GET /api/me`, or undefined when the token is missing or unknown. */
+async function currentUser(headers) {
+  const authorization = headers.get('authorization');
+  if (!authorization) return undefined;
+  const response = await getResponse(handlers, new Request('http://localhost:4010/api/me', { headers: { Authorization: authorization } }));
+  if (!response?.ok) return undefined;
+  const me = await response.json();
+  return me?.id ? { id: me.id, roles: me.roles ?? [] } : undefined;
+}
+
+/**
+ * `POST /me/returns` carries `photos: [{uploadId}]` (contract §4). The shopper API keeps storing photo strings, so the
+ * references are checked (owner, purpose, not reused) and swapped for the URLs the bytes are served from.
+ * Plain strings still pass through. Returns undefined when there is nothing to check.
+ */
+async function attachReturnPhotos(headers, body, origin) {
+  let input;
+  try { input = JSON.parse(Buffer.from(body ?? '').toString('utf8')); } catch { return undefined; }
+  if (!Array.isArray(input?.photos) || !input.photos.some((photo) => photo && typeof photo === 'object')) return undefined;
+  const user = await currentUser(headers);
+  if (!user) return undefined; // the shopper guard answers 401
+  if (input.photos.some((photo) => typeof photo === 'string')) return { error: new Response(JSON.stringify({ title: 'Unprocessable', status: 422, detail: 'This file cannot be used here.' }), { status: 422, headers: { 'Content-Type': 'application/problem+json' } }) };
+  const checked = checkAttachments(input.photos, { ownerId: user.id, purpose: 'RETURN_PHOTO', idempotencyKey: headers.get('idempotency-key') ?? undefined });
+  if (checked.error) return checked;
+  return { body: Buffer.from(JSON.stringify({ ...input, photos: checked.ids.map((id) => uploadUrl(origin, id)) })), commit: checked.commit };
+}
+
+async function forward(method, requestUrl, headers, body) {
   const request = new Request(`http://localhost:4010${requestUrl.pathname}${requestUrl.search}`, {
     method,
     headers,
@@ -85,7 +161,7 @@ export function createMockServer() {
       let size = 0;
       for await (const chunk of incoming) {
         size += chunk.length;
-        if (size > 2 * 1024 * 1024) {
+        if (size > (isUploadBytesPath(logPath) ? MAX_UPLOAD_BODY : 2 * 1024 * 1024)) {
           outgoing.writeHead(413, cors).end(JSON.stringify({ title: 'Request too large', status: 413 }));
           console.log(`${method} ${logPath} 413 ${Date.now() - started}ms`);
           return;
