@@ -153,7 +153,7 @@ describe("App", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Signed in as/)).toBeInTheDocument();
     await user.click(
-      screen.getByRole("link", { name: "Go to your admin workspace" }),
+      screen.getByRole("link", { name: "Go to the admin workspace" }),
     );
     expect(
       await screen.findByRole("heading", { name: "Dashboard" }),

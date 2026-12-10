@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "gen:api": "node scripts/gen-api.mjs",
+    "api:types": "openapi-typescript http://localhost:8081/v3/api-docs -o src/api/schema.generated.d.ts",
     "format": "prettier --write ."
   },
   "dependencies": {
@@ -31,6 +32,7 @@
     "cmdk": "^1.1.1",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.69.0",
+    "motion": "^15.0.2",
     "openapi-fetch": "^0.17.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

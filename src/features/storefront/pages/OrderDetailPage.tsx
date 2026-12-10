@@ -17,7 +17,11 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../../components/ui/dialog";
-import { useShopperOrder, useShopperOrderAction } from "../../commerce/api";
+import {
+  useCompleteDueOrders,
+  useShopperOrder,
+  useShopperOrderAction,
+} from "../../commerce/api";
 import type { OrderDetail } from "../../commerce/types";
 import {
   OrderActivity,
@@ -28,7 +32,7 @@ import { OrderProgress } from "../components/OrderProgress";
 import { OrderSummary } from "../components/OrderSummary";
 import { StoreNotFound } from "../components/States";
 import { errorMessage } from "../hooks";
-import { formatOrderDateTime, sumMoney } from "../lib";
+import { formatOrderDate, formatOrderDateTime, sumMoney } from "../lib";
 import { type } from "../type";
 
 const REASONS = [
@@ -113,6 +117,32 @@ function CancelDialog({
 }
 
 /** W-20 Order detail: progress, next step with help, items, one activity list, payment. */
+/** Dev only: runs the daily job that completes DELIVERED orders after the return window. */
+function CompleteDueTool() {
+  const run = useCompleteDueOrders();
+  return (
+    <div className="rounded-md border border-dashed border-border p-3 text-sm">
+      <p className="text-muted-foreground">
+        Developer tools (the daily job is not running in the mock)
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button
+          variant="secondary"
+          disabled={run.isPending}
+          onClick={() =>
+            run.mutate(true, {
+              onSuccess: (r) =>
+                toast.success(`Completed ${r.completed} due orders`),
+            })
+          }
+        >
+          Complete due orders (skip return window)
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default function OrderDetailPage() {
   const { id = "" } = useParams();
   const order = useShopperOrder(id);
@@ -148,7 +178,7 @@ export default function OrderDetailPage() {
   async function confirmReceived() {
     try {
       await action.mutateAsync({ id: o.id, action: "confirm-received" });
-      toast.success("Thanks! The seller gets paid now.");
+      toast.success("Thanks! The order completes when the return window ends.");
     } catch (err) {
       toast.error(errorMessage(err, "Could not confirm."));
     }
@@ -186,6 +216,15 @@ export default function OrderDetailPage() {
         </div>
         <StatusBadge status={o.status} />
       </header>
+      {o.status === "DELIVERED" && o.receivedConfirmedAt && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Received. Completes on{" "}
+          <time dateTime={o.completesAt}>
+            {formatOrderDate(o.completesAt ?? o.receivedConfirmedAt)}
+          </time>
+        </p>
+      )}
+      {import.meta.env.DEV && o.status === "DELIVERED" && <CompleteDueTool />}
 
       <section aria-label="Progress" className="border-y border-border py-4">
         <OrderProgress status={o.status} timeline={o.timeline} />
@@ -232,8 +271,9 @@ export default function OrderDetailPage() {
                     id="confirm-help"
                     className="text-sm text-muted-foreground"
                   >
-                    Confirming releases your payment to the seller. Only confirm
-                    when you have all items and they are as described.
+                    Confirming tells us the order arrived. The seller is paid
+                    when the return window ends. Only confirm when you have all
+                    items and they are as described.
                   </p>
                   <Button
                     aria-describedby="confirm-help"

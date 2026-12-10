@@ -1,5 +1,12 @@
 import { useState, type ReactElement } from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -198,6 +205,63 @@ describe("ProductCard", () => {
     );
     expect(screen.getByText("20% off")).toBeInTheDocument();
     expect(screen.getByText(/Original price/).closest("s")).toBeTruthy();
+  });
+});
+
+describe("ImageGallery with a product video (TASK-060 A4)", () => {
+  const video = {
+    url: "/api/_mock/uploads/v1",
+    posterUrl: "a.svg",
+    durationSeconds: 20,
+  };
+  const images = ["a.svg", "b.svg"];
+
+  it("puts the video first as a poster with a play button, no player and no autoplay", () => {
+    render(<ImageGallery images={images} alt="Power bank" video={video} />);
+    expect(
+      screen.getByRole("group", { name: "Video 1 of 3" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Play video: Power bank" }),
+    ).toBeInTheDocument();
+    expect(document.querySelector("video")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Show video 1 of 3" }),
+    ).toHaveAttribute("aria-current", "true");
+    expect(
+      screen.getByRole("button", { name: "Show image 2 of 3" }),
+    ).toBeInTheDocument();
+  });
+
+  it("plays inline with controls after the click and leaves the video when moving on", async () => {
+    const user = userEvent.setup();
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockResolvedValue(undefined);
+    render(<ImageGallery images={images} alt="Power bank" video={video} />);
+    await user.click(
+      screen.getByRole("button", { name: "Play video: Power bank" }),
+    );
+    const player = document.querySelector("video")!;
+    expect(player).toHaveAttribute("controls");
+    expect(player).not.toHaveAttribute("autoplay");
+    expect(player).toHaveAttribute("poster", "a.svg");
+    expect(player).toHaveAttribute("src", video.url);
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByRole("button", { name: "Next image" }));
+    expect(document.querySelector("video")).toBeNull();
+    expect(
+      screen.getByRole("group", { name: "Image 2 of 3" }),
+    ).toBeInTheDocument();
+    play.mockRestore();
+  });
+
+  it("is unchanged without a video", () => {
+    render(<ImageGallery images={images} alt="Power bank" />);
+    expect(screen.queryByRole("button", { name: /Play video/ })).toBeNull();
+    expect(
+      screen.getByRole("group", { name: "Image 1 of 2" }),
+    ).toBeInTheDocument();
   });
 });
 

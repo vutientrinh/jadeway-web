@@ -32,6 +32,8 @@ import type {
 } from "./types";
 import { Field } from "../../components/ui/field";
 import { Input } from "../../components/ui/input";
+import { DateField } from "../../components/ui/date-field";
+import { Meter } from "../../components/ui/meter";
 import { Select } from "../../components/ui/select";
 import { OtpChallenge } from "./OtpChallenge";
 import { useAuth } from "./AuthContext";
@@ -328,17 +330,18 @@ export function WalletHome() {
           <Money amount={w.limits.monthlyOutflowUsed} /> of{" "}
           <Money amount={w.limits.monthlyOutflow} /> used
         </p>
-        <progress
-          className="mt-3 w-full max-w-md"
-          aria-label="Monthly outflow used"
-          max={100}
-          value={Math.min(
-            100,
-            new Big(w.limits.monthlyOutflowUsed)
-              .div(w.limits.monthlyOutflow)
-              .times(100)
-              .toNumber(),
-          )}
+        <Meter
+          className="mt-3 max-w-md"
+          label="Monthly outflow used"
+          valueText={`${w.limits.monthlyOutflowUsed} of ${w.limits.monthlyOutflow} used`}
+          value={
+            new Big(w.limits.monthlyOutflow).gt(0)
+              ? new Big(w.limits.monthlyOutflowUsed)
+                  .div(w.limits.monthlyOutflow)
+                  .times(100)
+                  .toNumber()
+              : 0
+          }
         />
       </section>
       <section className="mt-8">
@@ -561,8 +564,7 @@ export function Statement() {
       <div className="my-5 flex flex-wrap gap-3">
         {["from", "to"].map((k) => (
           <Field key={k} label={k === "from" ? "From" : "To"}>
-            <Input
-              type="date"
+            <DateField
               value={params.get(k) ?? ""}
               onChange={(e) => update(k, e.target.value)}
             />

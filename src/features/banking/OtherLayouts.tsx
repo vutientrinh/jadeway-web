@@ -54,7 +54,7 @@ export function BankLayout() {
             </NavLink>
           ))}
         </nav>
-        <main className="min-w-0 flex-1 py-5 pb-10 md:py-8">
+        <main className="route-content min-w-0 flex-1 py-5 pb-10 md:py-8">
           <Page width="wide">
             <Outlet />
           </Page>

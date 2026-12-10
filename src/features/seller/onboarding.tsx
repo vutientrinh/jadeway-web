@@ -1,5 +1,5 @@
 import { Check, Lock } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Illustration } from "../../components/brand/Illustration";
 import type { IllustrationName } from "../../components/brand/illustrations";
@@ -22,6 +22,9 @@ import type {
   OnboardingSteps,
 } from "../commerce/types";
 import { ErrorText } from "./common";
+import { Meter } from "../../components/ui/meter";
+import { UPLOAD_LIMITS, acceptFor } from "../../lib/uploads";
+import { useUploadItems } from "./useUploadItems";
 
 const STEPS: [OnboardingStep, string][] = [
   ["shop", "Shop details"],
@@ -64,7 +67,7 @@ const FIELDS: Record<Exclude<OnboardingStep, "terms">, Field[]> = {
     },
     { name: "taxCode", label: "Tax code", optional: true },
     {
-      name: "documentNames",
+      name: "documents",
       label: "Business documents",
       kind: "files",
       optional: true,
@@ -77,34 +80,107 @@ const FIELDS: Record<Exclude<OnboardingStep, "terms">, Field[]> = {
   ],
 };
 
-/** The contract stores file names, so a chosen file is reduced to its name. */
-function FileNameField({ field, saved }: { field: Field; saved: string }) {
-  const [value, setValue] = useState(saved);
+/** What the step form needs from one file field when it saves. */
+interface UploadValue {
+  uploadIds: { uploadId: string; name: string }[];
+  busy: boolean;
+}
+
+const PURPOSE = {
+  file: "SELLER_ID_IMAGE",
+  files: "SELLER_DOCUMENT",
+} as const;
+
+/**
+ * ID photos and business documents go through the upload contract (docs/product/api/uploads.md):
+ * each pick is validated, uploaded with progress, and the step saves `{uploadId}` references.
+ * `savedNames` are the files already stored; choosing new ones replaces them.
+ */
+function UploadField({
+  field,
+  savedNames,
+  onChange,
+}: {
+  field: Field;
+  savedNames: string[];
+  onChange: (value: UploadValue) => void;
+}) {
+  const multiple = field.kind === "files";
+  const purpose = PURPOSE[multiple ? "files" : "file"];
+  const files = useUploadItems(purpose);
   const id = `onboarding-${field.name}`;
+  useEffect(() => {
+    onChange({
+      uploadIds: files.items.flatMap((item) =>
+        item.status === "ready" && item.ref && "uploadId" in item.ref
+          ? [{ uploadId: item.ref.uploadId, name: item.name }]
+          : [],
+      ),
+      busy: files.uploading,
+    });
+    // `onChange` is a setter wrapper: re-running on its identity would loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [files.items, files.uploading]);
+  const picked = files.items.map((item) => item.name);
+  const shown = picked.length ? picked : savedNames;
   return (
-    <FormField
-      id={id}
-      label={field.label}
-      required={!field.optional}
-      hint={value ? `Selected: ${value}` : "No file selected."}
-    >
-      <input
-        type="file"
-        accept={field.kind === "file" ? "image/*" : undefined}
-        multiple={field.kind === "files"}
-        required={!field.optional && !value}
-        onChange={(e) =>
-          setValue(
-            Array.from(e.target.files ?? [])
-              .map((file) => file.name)
-              .join(", ") || saved,
-          )
-        }
-        data-value={value}
-        name={field.name}
-        className="block min-h-11 w-full rounded-md border border-input bg-background p-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-foreground"
-      />
-    </FormField>
+    <>
+      <FormField
+        id={id}
+        label={field.label}
+        required={!field.optional && !savedNames.length}
+        hint={`${UPLOAD_LIMITS[purpose].message}${multiple ? ` Up to ${UPLOAD_LIMITS[purpose].maxCount} files.` : ""}`}
+        error={files.error || undefined}
+      >
+        <input
+          type="file"
+          accept={acceptFor(purpose)}
+          multiple={multiple}
+          onChange={(e) => {
+            if (e.target.files) void files.add(e.target.files, true);
+            e.target.value = "";
+          }}
+          name={field.name}
+          className="block min-h-11 w-full rounded-md border border-input bg-background p-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-foreground"
+        />
+      </FormField>
+      <ul
+        className="mt-2 space-y-1 text-sm"
+        aria-label={`Files for ${field.label}`}
+      >
+        {files.items.map((item) => (
+          <li key={item.key} className="flex flex-wrap items-center gap-2">
+            <span className="truncate">{item.name}</span>
+            {item.status === "uploading" ? (
+              <Meter
+                className="max-w-32"
+                label={`Uploading ${item.name}`}
+                value={item.progress * 100}
+              />
+            ) : item.status === "error" ? (
+              <span className="text-destructive">{item.error}</span>
+            ) : (
+              <span className="text-muted-foreground">Ready</span>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={`Remove ${item.name}`}
+              onClick={() => files.remove(item.key)}
+            >
+              Remove
+            </Button>
+          </li>
+        ))}
+        {!picked.length && shown.length > 0 && (
+          <li className="text-muted-foreground">
+            Saved: {shown.join(", ")}. Choose {multiple ? "files" : "a file"} to
+            replace {multiple ? "them" : "it"}.
+          </li>
+        )}
+      </ul>
+    </>
   );
 }
 
@@ -118,12 +194,31 @@ function StepForm({
   onSaved: (next: OnboardingStep) => void;
 }) {
   const save = useSaveOnboarding();
+  const [uploads, setUploads] = useState<Record<string, UploadValue>>({});
+  const [fileError, setFileError] = useState("");
+  const uploading = Object.values(uploads).some((value) => value.busy);
   const saved = application.steps[step] as unknown as
     Record<string, unknown> | undefined;
+  /** Names of files already stored for a field (a legacy name, or a private file's name). */
+  const savedNames = (name: string): string[] => {
+    const raw =
+      name === "documents"
+        ? (saved?.documents ?? saved?.documentNames)
+        : saved?.[name];
+    const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+    return list.flatMap((entry) =>
+      typeof entry === "string"
+        ? [entry]
+        : entry && typeof entry === "object" && "name" in entry
+          ? [String((entry as { name: unknown }).name)]
+          : [],
+    );
+  };
   const title = STEPS.find(([key]) => key === step)![1];
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
+    setFileError("");
     const values: Record<string, unknown> = Object.fromEntries(
       new FormData(form),
     );
@@ -134,15 +229,17 @@ function StepForm({
     } else {
       for (const field of FIELDS[step]) {
         if (field.kind !== "file" && field.kind !== "files") continue;
-        const input = form.elements.namedItem(field.name) as HTMLInputElement;
-        const name = input.dataset.value ?? "";
-        values[field.name] =
-          field.kind === "files"
-            ? name
-                .split(",")
-                .map((part) => part.trim())
-                .filter(Boolean)
-            : name;
+        delete values[field.name];
+        const fresh = uploads[field.name]?.uploadIds ?? [];
+        const keptNames = savedNames(field.name);
+        if (field.kind === "file") {
+          // A new upload, else the name already saved (the contract has no "keep" form).
+          if (fresh[0]) values[field.name] = { uploadId: fresh[0].uploadId };
+          else if (keptNames[0]) values[field.name] = keptNames[0];
+          else if (!field.optional)
+            return setFileError(`Choose a file for "${field.label}".`);
+        } else if (fresh.length) values.documents = fresh;
+        else values.documentNames = keptNames;
       }
     }
     save.mutate(
@@ -171,10 +268,13 @@ function StepForm({
         ) : (
           FIELDS[step].map((field) =>
             field.kind === "file" || field.kind === "files" ? (
-              <FileNameField
+              <UploadField
                 key={field.name}
                 field={field}
-                saved={text(field.name)}
+                savedNames={savedNames(field.name)}
+                onChange={(value) =>
+                  setUploads((current) => ({ ...current, [field.name]: value }))
+                }
               />
             ) : (
               <FormField
@@ -205,11 +305,16 @@ function StepForm({
             ),
           )
         )}
+        {fileError && (
+          <p role="alert" className="text-sm text-destructive">
+            {fileError}
+          </p>
+        )}
         <ErrorText error={save.error} />
         <Button
           type="submit"
           className="min-h-11 justify-self-start"
-          disabled={save.isPending}
+          disabled={save.isPending || uploading}
         >
           Save and continue
         </Button>

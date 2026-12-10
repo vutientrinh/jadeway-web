@@ -92,6 +92,8 @@ export type ProductStatus =
 export interface ProductDetail extends ProductSummary {
   description: string;
   images: string[];
+  /** First gallery item on the PDP when present (no seeded product has one). */
+  video?: ProductVideo;
   attributes: { name: string; value: string }[];
   options: { name: string; values: string[] }[];
   variants: Variant[];
@@ -271,6 +273,10 @@ export interface OrderDetail extends ShopperOrder {
   shippingAddress: { recipient: string; phone: string; address: string };
   shippingFee: Money;
   discount: Money;
+  /** The shopper pressed "Confirm received". The order stays DELIVERED until `completesAt`. */
+  receivedConfirmedAt?: string;
+  /** When the daily job completes a DELIVERED order (end of the return window). */
+  completesAt?: string;
   payment: {
     intentId: string;
     method: PaymentMethod;
@@ -341,14 +347,18 @@ export interface OnboardingSteps {
     fullName: string;
     dateOfBirth: string;
     idNumber: string;
-    idFrontImage: string;
-    idBackImage: string;
+    /** Reads give a `PrivateFile`; writes send `{uploadId}`. */
+    idFrontImage: string | PrivateFile | UploadRef;
+    idBackImage: string | PrivateFile | UploadRef;
   };
   documents?: {
     businessType: "INDIVIDUAL" | "HOUSEHOLD" | "COMPANY";
     businessRegistrationNo?: string;
     taxCode?: string;
-    documentNames: string[];
+    /** Legacy names (before uploads). */
+    documentNames?: string[];
+    /** Reads give `PrivateFile[]`; writes send `[{uploadId, name}]`. */
+    documents?: (PrivateFile | (UploadRef & { name: string }))[];
   };
   bank?: { bankName: string; accountNumber: string; accountHolder: string };
   terms?: { acceptedCommissionPlan: "STANDARD_5"; acceptedAt: string };
@@ -361,13 +371,38 @@ export interface SellerSettings {
   contactEmail: string;
   logoUrl?: string;
   bannerUrl?: string;
+  /** Writes: a new logo / banner upload (reads still give `logoUrl` / `bannerUrl`). */
+  logo?: UploadRef;
+  banner?: UploadRef;
   notifications: { newOrder: boolean; lowStock: boolean; payout: boolean };
+}
+/** Reference to an uploaded file (docs/product/api/uploads.md §4). */
+export interface UploadRef {
+  uploadId: string;
+}
+/** A private file as read back: `url` is short-lived. */
+export interface PrivateFile {
+  objectKey: string;
+  name: string;
+  contentType: string;
+  size: number;
+  url: string;
+  expiresAt: string;
+}
+/** Product video as read on the PDP (docs/product/api/uploads.md §5). */
+export interface ProductVideo {
+  url: string;
+  posterUrl: string;
+  durationSeconds: number;
 }
 export interface ProductWrite {
   name: string;
   categorySlug: string;
   description: string;
-  images: string[];
+  /** Order = display order. `{url}` keeps an existing image; a bare string is the legacy data URI. */
+  images: (UploadRef | { url: string } | string)[];
+  /** `{uploadId}` sets or replaces, `null` removes, missing keeps the current video. */
+  video?: (UploadRef & { durationSeconds?: number }) | null;
   attributes: ProductDetail["attributes"];
   options: ProductDetail["options"];
   variants: (Omit<Variant, "id"> & { id?: string })[];
@@ -427,7 +462,8 @@ export interface ReturnSummary {
 export interface ReturnDetail extends ReturnSummary {
   items: ReturnItem[];
   comment?: string;
-  photos: string[];
+  /** Private files: `url` is short-lived (uploads.md §4). */
+  photos: PrivateFile[];
   refundTo: ReturnRefundTo;
   rejectionReason?: string;
   timeline: {
@@ -475,7 +511,8 @@ export interface ReturnCreate {
   items: { orderItemId: string; quantity: number }[];
   reason: ReturnReason;
   comment?: string;
-  photos: string[];
+  /** `{uploadId}` per photo (a bare string is the legacy inline picture). */
+  photos: (UploadRef | string)[];
   refundTo: ReturnRefundTo;
 }
 export type SellerReturnTab =

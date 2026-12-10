@@ -104,7 +104,7 @@ export default function ReturnDetailPage() {
       <StoreNotFound
         title="Return not found"
         description="It may belong to another account, or the link is incomplete."
-        to="/me/orders?tab=RETURNS"
+        to="/me/orders?status=RETURNS"
         linkLabel="View my returns"
       />
     ) : (
@@ -150,7 +150,7 @@ export default function ReturnDetailPage() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <Link
-            to="/me/orders?tab=RETURNS"
+            to="/me/orders?status=RETURNS"
             className="inline-flex min-h-11 items-center gap-1 text-sm text-primary hover:underline"
           >
             <ArrowLeft size={16} aria-hidden="true" />

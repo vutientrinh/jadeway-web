@@ -10,10 +10,19 @@ import type {
   SellerRef,
   SellerSettings,
 } from "../../features/commerce/types";
+import { catalogContent, compareAtFor, slugify } from "./catalog-content";
 import { productArtwork } from "./product-art";
 import { seedReturns, type StoredReturn } from "./returns";
 
+/**
+ * Bump when the seeded data changes shape or content. A stored DB with another (or no) version
+ * is thrown away and re-seeded on load, so nobody has to clear localStorage by hand (TASK-058 D2).
+ * The storage key names stay the same.
+ */
+export const SEED_VERSION = 6;
+
 export interface DB {
+  seedVersion?: number;
   sellers: SellerRef[];
   categories: Category[];
   products: ProductDetail[];
@@ -352,36 +361,40 @@ export function seed(): DB {
     const leaf = categories[categoryIndex * 6 + 1 + Math.floor(i / 8)];
     const seller = sellers[categorySeller[categoryIndex]];
     const name = productNames[categoryIndex][Math.floor(i / 8)];
-    const price = String(39000 + i * 640000);
-    const images = productArtwork(category.slug, i);
+    const content = catalogContent[categoryIndex][Math.floor(i / 8)];
+    const price = content.price;
+    const images = productArtwork(category.slug, i, leaf.slug);
     const ratingCount = 20 + i * 3;
-    const variants = Array.from({ length: (i % 6) + 1 }, (_, v) => ({
+    const optionName = content.option.name;
+    const optionValues = content.option.values.slice(
+      0,
+      Math.min((i % 6) + 1, content.option.values.length),
+    );
+    const variants = optionValues.map((value, v) => ({
       id: uid(),
       sku: `SKU-${i + 1}-${v + 1}`,
-      options: { Style: `Option ${v + 1}` },
+      options: { [optionName]: value },
       price,
       stock: i % 11 === 0 ? 0 : 10 + v,
       weightGrams: 500,
     }));
     return {
       id: uid(),
-      slug: `product-${i + 1}`,
+      slug: slugify(name),
       name,
       imageUrl: images[0],
       price,
-      ...(i % 3 === 0 ? { compareAtPrice: String(59000 + i * 640000) } : {}),
+      ...(i % 3 === 0 ? { compareAtPrice: compareAtFor(price) } : {}),
       rating: "4.7",
       ratingCount,
       soldCount: i * 7,
       variantCount: variants.length,
       seller,
       inStock: variants.some((v) => v.stock > 0),
-      description: `A useful ${category.name.toLowerCase()} product.`,
+      description: content.description,
       images,
       attributes: [],
-      options: [
-        { name: "Style", values: variants.map((v) => v.options.Style) },
-      ],
+      options: [{ name: optionName, values: optionValues }],
       variants,
       category: { slug: leaf.slug, name: leaf.name },
       status: "LIVE",
@@ -461,7 +474,7 @@ export function seed(): DB {
             {
               name: product.name,
               imageUrl: product.imageUrl,
-              variantLabel: "Option 1",
+              variantLabel: Object.values(variant.options).join(" / "),
               quantity: 1,
             },
           ],
@@ -473,14 +486,16 @@ export function seed(): DB {
               ? ["PAY", "CANCEL"]
               : status === "SHIPPED"
                 ? ["TRACK"]
-                : [],
+                : status === "DELIVERED"
+                  ? ["CONFIRM_RECEIVED", "TRACK"]
+                  : [],
           items: [
             {
               id: uid(),
               variantId: variant.id,
               name: product.name,
               imageUrl: product.imageUrl,
-              variantLabel: "Option 1",
+              variantLabel: Object.values(variant.options).join(" / "),
               quantity: 1,
               unitPrice: variant.price,
               lineTotal: variant.price,
@@ -590,6 +605,7 @@ export function seed(): DB {
       }),
   );
   const db = {
+    seedVersion: SEED_VERSION,
     sellers,
     categories,
     products,
@@ -677,10 +693,14 @@ export function getDB(): DB {
     localStorage.removeItem(legacyKey);
     const value = localStorage.getItem(key);
     if (value) {
-      memory = JSON.parse(value) as DB;
-      if (migrateSeededCategories(memory))
-        localStorage.setItem(key, JSON.stringify(memory));
-      return memory;
+      const stored = JSON.parse(value) as DB;
+      // Old seed (or none): drop it and re-seed instead of showing stale placeholder data.
+      if (stored.seedVersion === SEED_VERSION) {
+        memory = stored;
+        if (migrateSeededCategories(memory))
+          localStorage.setItem(key, JSON.stringify(memory));
+        return memory;
+      }
     }
     memory = seed();
     localStorage.setItem(key, JSON.stringify(memory));
@@ -699,6 +719,7 @@ export function saveDB(): void {
 }
 export function resetCommerceDB(): void {
   localStorage.removeItem(legacyKey);
+  localStorage.removeItem("payment-uploads-mock-v1");
   memory = seed();
   saveDB();
 }

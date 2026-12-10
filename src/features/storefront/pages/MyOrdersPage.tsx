@@ -184,12 +184,14 @@ function OrderRow({
   );
 }
 
-/** W-19 My orders: "All" by default, counts on tabs, tab and page in the URL. */
+/** W-19 My orders: "All" by default, counts on tabs, `?status=` and page in the URL
+ * (legacy `?tab=` still read). Tabs match the Me hub order strip (TASK-035 B). */
 export default function MyOrdersPage() {
   const [params, setParams] = useSearchParams();
   const current =
-    ORDER_TABS.find((t) => t.value && t.value === params.get("tab")) ??
-    ORDER_TABS[0];
+    ORDER_TABS.find(
+      (t) => t.value && t.value === (params.get("status") ?? params.get("tab")),
+    ) ?? ORDER_TABS[0];
   const tab = current.value;
   const page = Math.max(0, Number(params.get("page")) || 0);
   const orders = useShopperOrders({
@@ -214,7 +216,7 @@ export default function MyOrdersPage() {
             return (
               <li key={t.label} className="shrink-0">
                 <Link
-                  to={{ search: t.value ? `?tab=${t.value}` : "" }}
+                  to={{ search: t.value ? `?status=${t.value}` : "" }}
                   aria-current={active ? "page" : undefined}
                   aria-label={
                     count === undefined
@@ -266,7 +268,7 @@ export default function MyOrdersPage() {
             page={orders.data.page}
             totalPages={orders.data.totalPages}
             onPage={(n) => {
-              const next: Record<string, string> = tab ? { tab } : {};
+              const next: Record<string, string> = tab ? { status: tab } : {};
               if (n) next.page = String(n);
               setParams(next);
             }}

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "../../../components/ui/button";
 import { ShoppingCart, Truck } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useDocumentTitle } from "../../../app/titles";
 import { toast } from "sonner";
 import { ApiError } from "../../banking/client";
 import { ErrorState } from "../../../components/shared";
@@ -24,12 +25,14 @@ import { VariantPicker } from "../components/VariantPicker";
 import { addedToCartToast, errorMessage, useSignInRedirect } from "../hooks";
 import { findVariant, formatCount, type VariantSelection } from "../lib";
 import { type } from "../type";
+import { flyToCart } from "../flyToCart";
 import { Amount } from "../components/Amount";
 
 /** W-13 Product detail. */
 export default function ProductPage() {
   const { slug = "" } = useParams();
   const product = useProduct(slug);
+  useDocumentTitle(product.data?.name ?? "Product");
   if (product.isError) {
     if (product.error instanceof ApiError && product.error.status === 404)
       return (
@@ -53,11 +56,11 @@ export default function ProductPage() {
         className="grid gap-8 lg:grid-cols-12"
       >
         <span className="sr-only">Loading product</span>
-        <div className="mx-auto aspect-square w-full max-w-[560px] rounded-lg bg-muted motion-safe:animate-pulse lg:col-span-7 lg:max-w-none" />
+        <div className="mx-auto aspect-square w-full max-w-[560px] rounded-lg skeleton lg:col-span-7 lg:max-w-none" />
         <div className="space-y-3 lg:col-span-5" aria-hidden="true">
-          <div className="h-7 w-3/4 rounded-sm bg-muted motion-safe:animate-pulse" />
-          <div className="h-5 w-1/3 rounded-sm bg-muted motion-safe:animate-pulse" />
-          <div className="h-9 w-1/2 rounded-sm bg-muted motion-safe:animate-pulse" />
+          <div className="h-7 w-3/4 rounded-sm skeleton" />
+          <div className="h-5 w-1/3 rounded-sm skeleton" />
+          <div className="h-9 w-1/2 rounded-sm skeleton" />
         </div>
       </div>
     );
@@ -85,7 +88,9 @@ function ProductView({ product }: { product: ProductDetail }) {
   async function addToCart(thenCheckout: boolean) {
     if (!variant || requireSignIn()) return;
     try {
+      const source = document.activeElement;
       await add.mutateAsync({ variantId: variant.id, quantity: qty });
+      if (!thenCheckout) flyToCart(source);
       if (thenCheckout) navigate("/cart");
       else addedToCartToast(`${qty} × ${product.name}`, navigate);
     } catch (error) {
@@ -104,6 +109,7 @@ function ProductView({ product }: { product: ProductDetail }) {
           <ImageGallery
             images={product.images.length ? product.images : [product.imageUrl]}
             alt={product.name}
+            video={product.video}
           />
         </div>
         <div className="min-w-0 space-y-5 lg:sticky lg:top-4 lg:col-span-5">

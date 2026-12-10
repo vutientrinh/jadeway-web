@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -27,9 +28,14 @@ import {
   useSellerSettings,
 } from "../commerce/api";
 import type { Category, ProductDetail, ProductWrite } from "../commerce/types";
-import { MAX_IMAGE_BYTES, readImage } from "./image-utils";
+import { existingItem, useUploadItems } from "./useUploadItems";
+import { Meter } from "../../components/ui/meter";
+import { UPLOAD_LIMITS, acceptFor, readVideoDuration } from "../../lib/uploads";
 import { MoneyInput } from "./MoneyInput";
 import { useUnsavedGuard } from "./useUnsavedGuard";
+import { SaveStatus } from "./SaveStatus";
+import { SegmentedControl } from "../../components/ui/segmented-control";
+import { toast } from "sonner";
 import {
   compareAtTooLow,
   generateVariantMatrix,
@@ -68,7 +74,7 @@ function productSnapshot(product?: ProductDetail) {
       name: product?.name ?? "",
       categorySlug: product?.category.slug ?? "",
       description: product?.description ?? "",
-      images: product?.images ?? [],
+      images: (product?.images ?? []).map((url) => ({ url })),
       options: product?.options ?? [],
       variants: product?.variants ?? [{ ...defaultVariant }],
     },
@@ -145,7 +151,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
   const formRef = useRef<HTMLFormElement>(null);
   const categories = useCategories();
   const save = useSaveSellerProduct();
-  const submitReview = useSellerProductAction();
+  const submitReview = useSellerProductAction({ quiet: true });
   const settings = useSellerSettings();
   const [activeSection, setActiveSection] = useState<string>(SECTIONS[0][0]);
   const [name, setName] = useState(product?.name ?? "");
@@ -153,7 +159,28 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
     product?.category.slug ?? "",
   );
   const [description, setDescription] = useState(product?.description ?? "");
-  const [images, setImages] = useState(product?.images ?? []);
+  const gallery = useUploadItems(
+    "PRODUCT_IMAGE",
+    (product?.images ?? []).map((url, index) =>
+      existingItem(url, `Image ${index + 1}`),
+    ),
+  );
+  const [videoSeconds, setVideoSeconds] = useState<number>();
+  // Reads the length once: it is both the 60 s check and the `durationSeconds` sent with the video.
+  const checkVideo = useCallback(async (file: File) => {
+    const seconds = await readVideoDuration(file);
+    setVideoSeconds(Math.round(seconds));
+    return seconds > (UPLOAD_LIMITS.PRODUCT_VIDEO.maxSeconds ?? 60)
+      ? UPLOAD_LIMITS.PRODUCT_VIDEO.message
+      : null;
+  }, []);
+  const videoSlot = useUploadItems(
+    "PRODUCT_VIDEO",
+    product?.video ? [existingItem(product.video.url, "Product video")] : [],
+    checkVideo,
+  );
+  const images = gallery.refs;
+  const uploading = gallery.uploading || videoSlot.uploading;
   const [variants, setVariants] = useState<ProductWrite["variants"]>(
     product?.variants ?? [{ ...defaultVariant }],
   );
@@ -164,16 +191,19 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
   const [dimensions, setDimensions] = useState(
     product?.shippingDimensions ?? { lengthCm: 0, widthCm: 0, heightCm: 0 },
   );
+  const [savedCount, setSavedCount] = useState(0);
+  const [attachedVideoId, setAttachedVideoId] = useState<string>();
+  // Whether the server holds a video: a removal only needs sending while it does.
+  const [hasStoredVideo, setHasStoredVideo] = useState(!!product?.video);
   const [bulkPrice, setBulkPrice] = useState("");
   const [bulkStock, setBulkStock] = useState("");
   const [errors, setErrors] = useState<ProductFormErrors>({});
-  const [imageError, setImageError] = useState("");
   const [serverError, setServerError] = useState("");
   const [valueInputs, setValueInputs] = useState<Record<number, string>>({});
   const [persistedId, setPersistedId] = useState(product?.id);
   const [savingForReview, setSavingForReview] = useState(false);
-  const [initialSnapshot, setInitialSnapshot] = useState(() =>
-    productSnapshot(product),
+  const [initialSnapshot, setInitialSnapshot] = useState(
+    () => `${productSnapshot(product)}|video:${product?.video?.url ?? ""}`,
   );
   const [pendingNavigation, setPendingNavigation] = useState<string | null>(
     null,
@@ -190,7 +220,28 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
   const data = productWriteFromDraft(draft, attributes);
   const hasDimensions = Object.values(dimensions).some((value) => value > 0);
   data.shippingDimensions = hasDimensions ? dimensions : undefined;
-  const snapshot = JSON.stringify(data);
+  // {uploadId} sets or replaces the video, null removes the stored one, absent keeps it.
+  const videoRef = videoSlot.refs[0];
+  // An upload id already attached by an earlier save is left out (missing = keep).
+  if (
+    videoRef &&
+    "uploadId" in videoRef &&
+    videoRef.uploadId !== attachedVideoId
+  )
+    data.video =
+      videoSeconds === undefined
+        ? videoRef
+        : { ...videoRef, durationSeconds: videoSeconds };
+  else if (!videoRef && !videoSlot.uploading && hasStoredVideo)
+    data.video = null;
+  // The video is tracked by identity, not by the write shape, so a removal that was saved
+  // (the write then drops `video`) does not look like a change.
+  const videoKey = videoRef
+    ? "uploadId" in videoRef
+      ? videoRef.uploadId
+      : videoRef.url
+    : "";
+  const snapshot = `${JSON.stringify({ ...data, video: undefined })}|video:${videoKey}`;
   const isDirty =
     snapshot !== initialSnapshot ||
     Object.values(valueInputs).some((value) => value.trim().length > 0);
@@ -246,7 +297,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
     id: product?.id ?? "preview",
     slug: product?.slug ?? "",
     name: name.trim() || "Untitled product",
-    imageUrl: images[0] ?? "",
+    imageUrl: gallery.items[0]?.src ?? "",
     price: isAmount(first?.price) ? first.price : "0",
     // The listing keeps its own list price until a variant sets one.
     compareAtPrice: isAmount(first?.compareAtPrice)
@@ -291,54 +342,26 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
     }
   };
 
-  const addFiles = async (fileList: FileList | File[]) => {
-    setImageError("");
-    const selected = Array.from(fileList).filter((file) =>
-      file.type.startsWith("image/"),
-    );
-    if (selected.length !== fileList.length) {
-      setImageError("Choose image files only.");
-      return;
-    }
-    if (images.length + selected.length > 9) {
-      setImageError("You can add up to 9 images.");
-      return;
-    }
-    if (selected.some((file) => file.size > MAX_IMAGE_BYTES)) {
-      setImageError("Each image must be 1 MB or smaller.");
-      return;
-    }
-    const existingSize = images.reduce(
-      (total, image) =>
-        total + Math.floor(((image.length - image.indexOf(",") - 1) * 3) / 4),
-      0,
-    );
-    if (
-      existingSize + selected.reduce((total, file) => total + file.size, 0) >
-      3_000_000
-    ) {
-      setImageError("Keep the combined image size under 3 MB.");
-      return;
-    }
-    try {
-      const dataUrls = await Promise.all(selected.map(readImage));
-      setImages((current) => [...current, ...dataUrls]);
-    } catch (error) {
-      setImageError(
-        error instanceof Error ? error.message : "Could not read images.",
-      );
-    }
+  const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files)
+      void gallery.add(event.target.files).then((ok) => {
+        if (ok) videoSlot.setError("");
+      });
+    event.target.value = "";
   };
 
-  const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files) void addFiles(event.target.files);
+  const onVideoChange = (event: ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files)
+      void videoSlot.add(event.target.files, true).then((ok) => {
+        if (ok) gallery.setError("");
+      });
     event.target.value = "";
   };
 
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     if (event.dataTransfer.files.length)
-      void addFiles(event.dataTransfer.files);
+      void gallery.add(event.dataTransfer.files);
   };
 
   const updateOptions = (next: typeof options) => {
@@ -410,6 +433,8 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
 
   const saveProduct = async (forReview: boolean) => {
     setServerError("");
+    gallery.setError("");
+    videoSlot.setError("");
     setSavingForReview(forReview);
     const result = validateProductDraft(draft, forReview);
     setErrors(result);
@@ -445,10 +470,17 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
         data,
       });
       setPersistedId(saved.id);
+      if (data.video && "uploadId" in data.video)
+        setAttachedVideoId(data.video.uploadId);
+      setHasStoredVideo(
+        !!data.video || (data.video === undefined && hasStoredVideo),
+      );
       setInitialSnapshot(snapshot);
+      setSavedCount((n) => n + 1);
       if (forReview) {
         await submitReview.mutateAsync({ id: saved.id, action: "submit" });
       }
+      toast.success(forReview ? "Submitted for review" : "Draft saved");
       navigate(`/seller/products/${saved.id}`);
     } catch (error) {
       setServerError(
@@ -507,29 +539,24 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
 
       <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid min-w-0 grid-cols-1 content-start gap-5">
-          <nav
-            aria-label="Product form sections"
-            className="sticky top-16 z-20 flex gap-2 overflow-x-auto bg-background py-2 text-sm"
-          >
-            {SECTIONS.map(([id, label]) => (
-              <a
-                key={id}
-                href={`#${id}`}
-                aria-current={activeSection === id ? "true" : undefined}
-                onClick={(event) => {
-                  // Scroll here: a hash change would reach the app's scroll
-                  // manager as a history move and jump back to the top.
-                  event.preventDefault();
-                  setActiveSection(id);
-                  jumping.current = true;
-                  document.getElementById(id)?.scrollIntoView?.();
-                }}
-                className={`inline-flex min-h-11 shrink-0 items-center rounded-md border px-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${activeSection === id ? "border-primary bg-muted font-semibold" : "border-border hover:bg-muted"}`}
-              >
-                {label}
-              </a>
-            ))}
-          </nav>
+          <div className="sticky top-16 z-20 bg-background py-2">
+            <SegmentedControl
+              mode="nav"
+              label="Product form sections"
+              value={activeSection}
+              onValueChange={(id) => {
+                // Scroll here: a hash change would reach the app's scroll
+                // manager as a history move and jump back to the top.
+                setActiveSection(id);
+                jumping.current = true;
+                document.getElementById(id)?.scrollIntoView?.();
+              }}
+              segments={SECTIONS.map(([id, label]) => ({
+                value: id,
+                label,
+              }))}
+            />
+          </div>
 
           <section id="basic-info" className={sectionClass}>
             <h2 className="text-lg font-semibold">Basic info</h2>
@@ -569,7 +596,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                 {categories.isLoading ? (
                   <div
                     role="status"
-                    className="h-11 animate-pulse rounded-sm bg-muted"
+                    className="h-11 rounded-sm skeleton"
                     aria-label="Loading categories"
                   />
                 ) : categories.isError ? (
@@ -640,12 +667,12 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
               <div>
                 <h2 className="text-lg font-semibold">Media</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Add up to 9 images (1 MB each, 3 MB in total). The first image
-                  is the cover.
+                  Add up to {UPLOAD_LIMITS.PRODUCT_IMAGE.maxCount} images (JPG,
+                  PNG or WebP, 5 MB each). The first image is the cover.
                 </p>
               </div>
               <span className="text-sm tabular-nums text-muted-foreground">
-                {images.length}/9
+                {gallery.items.length}/{UPLOAD_LIMITS.PRODUCT_IMAGE.maxCount}
               </span>
             </div>
             <div
@@ -668,9 +695,12 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                   <input
                     name="image-upload"
                     type="file"
-                    accept="image/*"
+                    accept={acceptFor("PRODUCT_IMAGE")}
                     multiple
-                    disabled={images.length >= 9}
+                    disabled={
+                      gallery.items.length >=
+                      UPLOAD_LIMITS.PRODUCT_IMAGE.maxCount
+                    }
                     onChange={onFileChange}
                     className="sr-only"
                     aria-label="Add product images"
@@ -682,9 +712,9 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                 </label>
               </Button>
             </div>
-            {imageError && (
+            {gallery.error && (
               <p role="alert" className="mt-3 text-sm text-destructive">
-                {imageError}
+                {gallery.error}
               </p>
             )}
             {fieldError("images") && (
@@ -692,42 +722,56 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                 {fieldError("images")}
               </p>
             )}
-            {images.length > 0 && (
+            {gallery.items.length > 0 && (
               <ul
                 className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))]"
                 aria-label="Product images"
               >
-                {images.map((image, index) => (
+                {gallery.items.map((item, index) => (
                   <li
-                    key={`${index}-${image.slice(-24)}`}
+                    key={item.key}
                     className="overflow-hidden rounded-md border border-border"
                   >
-                    <div className="aspect-square bg-muted">
-                      <img
-                        src={image}
-                        alt={`Product image ${index + 1}`}
-                        width={320}
-                        height={320}
-                        className="size-full object-cover"
-                      />
+                    <div className="relative aspect-square bg-muted">
+                      {item.src && (
+                        <img
+                          src={item.src}
+                          alt={`Product image ${index + 1}`}
+                          width={320}
+                          height={320}
+                          className="size-full object-cover"
+                        />
+                      )}
+                      {item.status === "uploading" && (
+                        <div className="absolute inset-x-3 bottom-3">
+                          <Meter
+                            label={`Uploading ${item.name}`}
+                            value={item.progress * 100}
+                          />
+                        </div>
+                      )}
+                      {item.status === "error" && (
+                        <p
+                          role="status"
+                          className="absolute inset-0 grid place-items-center bg-background/80 p-3 text-center text-xs text-destructive"
+                        >
+                          {item.error ?? "Upload failed."}
+                        </p>
+                      )}
                     </div>
                     <div className="grid gap-1 p-2">
                       <span className="truncate text-xs text-muted-foreground">
                         {index === 0 ? "Cover image" : `Image ${index + 1}`}
+                        {item.status === "uploading" ? " · uploading" : ""}
                       </span>
                       <div className="flex flex-wrap items-center gap-1">
-                        {index > 0 && (
+                        {index > 0 && item.status === "ready" && (
                           <Button
                             type="button"
                             variant="secondary"
                             aria-label={`Set image ${index + 1} as cover`}
                             className="min-h-11 px-2 text-xs"
-                            onClick={() =>
-                              setImages((current) => [
-                                current[index],
-                                ...current.filter((_, row) => row !== index),
-                              ])
-                            }
+                            onClick={() => gallery.move(index, 0)}
                           >
                             Set cover
                           </Button>
@@ -738,17 +782,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                           aria-label={`Move image ${index + 1} earlier`}
                           disabled={index === 0}
                           className="size-11 px-0"
-                          onClick={() =>
-                            setImages((current) =>
-                              current.map((value, row) =>
-                                row === index - 1
-                                  ? current[index]
-                                  : row === index
-                                    ? current[index - 1]
-                                    : value,
-                              ),
-                            )
-                          }
+                          onClick={() => gallery.move(index, index - 1)}
                         >
                           <ArrowUp size={15} aria-hidden="true" />
                         </Button>
@@ -756,19 +790,9 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                           type="button"
                           variant="ghost"
                           aria-label={`Move image ${index + 1} later`}
-                          disabled={index === images.length - 1}
+                          disabled={index === gallery.items.length - 1}
                           className="size-11 px-0"
-                          onClick={() =>
-                            setImages((current) =>
-                              current.map((value, row) =>
-                                row === index
-                                  ? current[index + 1]
-                                  : row === index + 1
-                                    ? current[index]
-                                    : value,
-                              ),
-                            )
-                          }
+                          onClick={() => gallery.move(index, index + 1)}
                         >
                           <ArrowDown size={15} aria-hidden="true" />
                         </Button>
@@ -777,11 +801,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                           variant="ghost"
                           aria-label={`Remove image ${index + 1}`}
                           className="size-11 px-0"
-                          onClick={() =>
-                            setImages((current) =>
-                              current.filter((_, row) => row !== index),
-                            )
-                          }
+                          onClick={() => gallery.remove(item.key)}
                         >
                           <X size={15} aria-hidden="true" />
                         </Button>
@@ -791,6 +811,73 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                 ))}
               </ul>
             )}
+
+            <div className="mt-6 border-t border-border pt-5">
+              <h3 className="font-semibold">Video (optional)</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                One MP4, up to 50 MB and 60 seconds. It plays first on the
+                product page; shoppers press play, nothing autoplays.
+              </p>
+              {videoSlot.items.map((item) => (
+                <div key={item.key} className="mt-3 max-w-md space-y-2">
+                  {item.src && (
+                    <video
+                      src={item.src}
+                      controls
+                      preload="metadata"
+                      aria-label="Product video preview"
+                      className="aspect-video w-full rounded-md bg-muted"
+                    />
+                  )}
+                  {item.status === "uploading" && (
+                    <Meter
+                      label={`Uploading ${item.name}`}
+                      value={item.progress * 100}
+                    />
+                  )}
+                  <p className="truncate text-xs text-muted-foreground">
+                    {item.name}
+                    {item.status === "uploading"
+                      ? ` · uploading ${Math.round(item.progress * 100)}%`
+                      : ""}
+                  </p>
+                </div>
+              ))}
+              {videoSlot.error && (
+                <p role="alert" className="mt-3 text-sm text-destructive">
+                  {videoSlot.error}
+                </p>
+              )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  asChild
+                  variant="secondary"
+                  className="cursor-pointer has-[:focus-visible]:border-ring has-[:focus-visible]:[box-shadow:var(--focus-ring)]"
+                >
+                  <label>
+                    {videoSlot.items.length ? "Replace video" : "Add video"}
+                    <input
+                      name="video-upload"
+                      type="file"
+                      accept={acceptFor("PRODUCT_VIDEO")}
+                      disabled={videoSlot.uploading}
+                      onChange={onVideoChange}
+                      className="sr-only"
+                      aria-label="Add product video"
+                    />
+                  </label>
+                </Button>
+                {videoSlot.items.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => videoSlot.setItems([])}
+                  >
+                    Remove video
+                  </Button>
+                )}
+              </div>
+            </div>
           </section>
 
           <section id="options" className={sectionClass}>
@@ -1210,14 +1297,16 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
             >
               Cancel
             </Button>
-            <span className="hidden text-sm text-muted-foreground sm:inline">
-              {isDirty ? "Unsaved changes" : "All changes saved"}
-            </span>
+            <SaveStatus
+              className="hidden sm:inline-flex"
+              state={save.isPending ? "saving" : isDirty ? "dirty" : "saved"}
+              savedKey={savedCount}
+            />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="submit"
-              disabled={save.isPending || savingForReview}
+              disabled={save.isPending || savingForReview || uploading}
               variant="secondary"
               className="min-h-11"
             >
@@ -1229,6 +1318,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
               disabled={
                 save.isPending ||
                 submitReview.isPending ||
+                uploading ||
                 (product && !["DRAFT", "REJECTED"].includes(product.status))
               }
               onClick={() => void saveProduct(true)}

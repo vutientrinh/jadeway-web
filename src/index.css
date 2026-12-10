@@ -107,6 +107,14 @@
   --error-ring: 0 0 4px color-mix(in oklch, var(--destructive) 35%, transparent);
   --elevation-1: 0 4px 16px oklch(0.235 0.02 215 / 0.1);
   --elevation-2: 0 12px 32px oklch(0.235 0.02 215 / 0.16);
+  /* DESIGN.md §5 motion tokens. Mirrored in src/lib/motion.ts (seconds); keep the two in sync. */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --duration-hero: 900ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --stagger: 30ms;
   /* DESIGN.md §8: hero, auth brand panel, onboarding only. primary -> oklch(.54 .10 212);
      text on it = --primary-foreground (≥ 4.7:1 at every stop). */
   --brand-gradient: linear-gradient(135deg, #006967 0%, #007d90 100%);
@@ -307,13 +315,156 @@ body {
     animation-duration: 120ms !important;
   }
 }
+
+/* ---- Motion kit (TASK-030 A; DESIGN.md §5) ---- */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes shimmer {
+  to {
+    background-position-x: -200%;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+.motion-overlay[data-state="open"] {
+  animation: fade-in var(--duration-slow) var(--ease-standard);
+}
+.motion-overlay[data-state="closed"] {
+  animation: fade-out var(--duration-base) var(--ease-exit) forwards;
+}
+.motion-dialog[data-state="open"] {
+  animation: dialog-in var(--duration-slow) var(--ease-standard);
+}
+.motion-dialog[data-state="closed"] {
+  animation: dialog-out var(--duration-base) var(--ease-exit) forwards;
+}
+.motion-sheet[data-state="open"] {
+  animation: sheet-in var(--duration-slow) var(--ease-standard);
+}
+.motion-sheet[data-state="closed"] {
+  animation: sheet-out var(--duration-base) var(--ease-exit) forwards;
+}
+/* Save confirmation text flashes success, then settles to muted (product editor). */
+@keyframes save-flash {
+  0%,
+  60% {
+    color: var(--success);
+  }
+}
+.save-flash {
+  animation: save-flash var(--duration-hero) var(--ease-standard);
+}
+/* Skeleton: a light band sweeps across the muted block. */
+.skeleton {
+  background-color: var(--muted);
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in oklab, var(--foreground) 7%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+/* Press: scale .98 + tint (DESIGN-PLAN-v2 §6.2). Opt in with .press on buttons, rows, cards. */
+.press {
+  transition:
+    transform var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    filter var(--duration-fast) var(--ease-standard);
+}
+.press:active:not(:disabled) {
+  transform: scale(0.98);
+}
+/* Toasts (sonner) follow the base token instead of its own 400 ms. */
+[data-sonner-toast] {
+  transition-duration: var(--duration-base) !important;
+  transition-timing-function: var(--ease-standard) !important;
+}
+/* Route change (View Transitions API). Only <main class="route-content"> moves; the shell stays put. */
+::view-transition-group(root) {
+  animation: none;
+}
+.route-content {
+  view-transition-name: route-content;
+}
+::view-transition-old(route-content) {
+  animation: page-out var(--duration-fast) var(--ease-exit) both;
+}
+::view-transition-new(route-content) {
+  animation: page-in var(--duration-slow) var(--ease-standard) both;
+}
+/* Reduced motion (DESIGN.md §5): everything becomes a 120 ms cross-fade; no movement, no shimmer. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :root {
+    --duration-base: 120ms;
+    --duration-slow: 120ms;
+    --duration-hero: 120ms;
+    --stagger: 0ms;
+  }
+  html {
     scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  }
+  .motion-dialog[data-state="open"],
+  .motion-sheet[data-state="open"] {
+    animation-name: fade-in;
+  }
+  .motion-dialog[data-state="closed"],
+  .motion-sheet[data-state="closed"] {
+    animation-name: fade-out;
+  }
+  .save-flash {
+    animation: none;
+  }
+  .skeleton {
+    animation: none;
+    background-image: none;
+  }
+  .press:active:not(:disabled) {
+    transform: none;
+  }
+  ::view-transition-new(route-content) {
+    animation-name: fade-in;
   }
 }

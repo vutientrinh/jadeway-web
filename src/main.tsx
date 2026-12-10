@@ -7,6 +7,10 @@ async function start() {
   if (import.meta.env.DEV && import.meta.env.VITE_MOCK !== "0") {
     const { worker } = await import("./mocks/browser");
     await worker.start();
+    const { keepMockWorkerActive, retryApiOn502 } =
+      await import("./mocks/keepAlive");
+    keepMockWorkerActive();
+    retryApiOn502();
     const { advance } = await import("./mocks/handlers");
     advance();
     window.setInterval(advance, 1000);

@@ -22,6 +22,14 @@ import { getDB, saveDB } from "./db";
 import { bankingData, identity } from "./auth";
 import { paymentPort } from "./paymentPort";
 import { SELLER_USER_IDS } from "./seed";
+import {
+  checkAttach,
+  isUploadRef,
+  markAttached,
+  privateView,
+  storedFile,
+  type StoredFile,
+} from "./uploads";
 
 /** Business rules (docs/product/business-rules.md §8) — config in the real backend. */
 export const RETURN_WINDOW_DAYS = 7;
@@ -32,7 +40,9 @@ const MAX_PHOTOS = 5;
 const MAX_INLINE_PHOTO = 150_000;
 
 export type StoredOrder = SellerOrderDetail & { ownerId: string };
-export type StoredReturn = Omit<ReturnDetail, "actions"> & {
+export type StoredReturn = Omit<ReturnDetail, "actions" | "photos"> & {
+  /** Private files by reference; `privateView` mints the short-lived url on every read. */
+  photos: StoredFile[];
   ownerId: string;
   sellerId: string;
 };
@@ -216,7 +226,11 @@ export function shopperDetail(r: StoredReturn): ReturnDetail {
   const { ownerId: _o, sellerId: _s, ...rest } = r;
   void _o;
   void _s;
-  return { ...rest, actions: shopperActions(r) };
+  return {
+    ...rest,
+    photos: r.photos.map(privateView),
+    actions: shopperActions(r),
+  };
 }
 export function sellerSummary(r: StoredReturn): SellerReturnSummary {
   return { ...summaryOf(r), buyer: buyerName(r) };
@@ -225,7 +239,11 @@ export function sellerDetail(r: StoredReturn): SellerReturnDetail {
   const { ownerId: _o, sellerId: _s, ...rest } = r;
   void _o;
   void _s;
-  return { ...rest, buyer: buyerName(r) };
+  return {
+    ...rest,
+    photos: r.photos.map(privateView),
+    buyer: buyerName(r),
+  };
 }
 const buyerName = (r: StoredReturn) =>
   (getDB().orders as StoredOrder[]).find((o) => o.id === r.orderId)?.buyer
@@ -257,6 +275,7 @@ export function adminDetail(r: StoredReturn): AdminReturnDetail {
   );
   return {
     ...rest,
+    photos: r.photos.map(privateView),
     customer: customerOf(r),
     sellerOrderId: r.orderId,
     paymentMethod: order?.payment.method ?? "WALLET",
@@ -278,7 +297,13 @@ function syncOrder(r: StoredReturn) {
   if (order.status === target) return;
   order.status = target;
   order.actions =
-    target === "DELIVERED" ? ["CONFIRM_RECEIVED", "RETURN", "TRACK"] : [];
+    target === "DELIVERED"
+      ? [
+          ...(order.receivedConfirmedAt ? [] : (["CONFIRM_RECEIVED"] as const)),
+          "RETURN",
+          "TRACK",
+        ]
+      : [];
   order.timeline.push({
     status: target,
     at: now(),
@@ -390,12 +415,15 @@ export function validateCreate(
     return "Choose where to send the refund.";
   if (!Array.isArray(input.photos) || input.photos.length > MAX_PHOTOS)
     return `Add at most ${MAX_PHOTOS} photos.`;
+  if (input.photos.some((p) => typeof p !== "string" && !isUploadRef(p)))
+    return "This file cannot be used here.";
   return undefined;
 }
 export function createReturn(
   db: DB,
   order: StoredOrder,
   input: ReturnCreate,
+  photos: StoredFile[],
 ): StoredReturn {
   const items = input.items.map((line) => {
     const item = order.items.find((i) => i.id === line.orderItemId)!;
@@ -425,11 +453,7 @@ export function createReturn(
     ).toISOString(),
     items,
     ...(input.comment?.trim() ? { comment: input.comment.trim() } : {}),
-    photos: input.photos.map((p, i) =>
-      p.startsWith("data:") && p.length > MAX_INLINE_PHOTO
-        ? `photo-${i + 1}.jpg`
-        : p,
-    ),
+    photos,
     refundTo: input.refundTo,
     timeline: [{ status: "REQUESTED", at: createdAt, actor: "SHOPPER" }],
     messages: [],
@@ -774,7 +798,27 @@ export const returnHandlers = [
     if (!order) return problem(404, "Order not found");
     const error = validateCreate(db, order, input);
     if (error) return problem(422, error);
-    const created = createReturn(db, order, input as ReturnCreate);
+    const refs = (input.photos ?? []).filter(isUploadRef);
+    const attached = checkAttach(
+      request,
+      refs.map((r) => r.uploadId),
+      ["RETURN_PHOTO"],
+    );
+    if (!attached.ok) return problem(attached.status, attached.detail);
+    // Legacy inline pictures (before uploads) keep working as `legacyUrl`.
+    let upload = 0;
+    const photos = (input.photos ?? []).map((p, i): StoredFile => {
+      if (isUploadRef(p)) return storedFile(attached.records[upload++]);
+      return {
+        objectKey: `return-evidence/legacy/photo-${i + 1}`,
+        name: `photo-${i + 1}.jpg`,
+        contentType: "image/jpeg",
+        size: p.length,
+        legacyUrl: p.length > MAX_INLINE_PHOTO ? "" : p,
+      };
+    });
+    const created = createReturn(db, order, input as ReturnCreate, photos);
+    markAttached(refs.map((r) => r.uploadId));
     const result = shopperDetail(created);
     db.keys[key] = { body: serialized, result };
     saveDB();

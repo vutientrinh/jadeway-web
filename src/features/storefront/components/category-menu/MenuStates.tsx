@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Button } from "../../../../components/ui/button";
 import { cn } from "../../../../lib/utils";
 
-const pulse = "rounded-sm bg-muted motion-safe:animate-pulse";
+const pulse = "rounded-sm skeleton";
 
 /** "Browse all products →" (`/search`), the old category bar's "All categories" link. */
 export function BrowseAllLink({

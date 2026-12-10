@@ -8,6 +8,7 @@ import {
   StatCard,
 } from "../../components/shared";
 import { TableSkeleton } from "../../components/TableSkeleton";
+import { Stagger, StaggerItem } from "../../components/motion/Stagger";
 import { Button } from "../../components/ui/button";
 import { useSellerDashboard, useSellerReturns } from "../commerce/api";
 import type { SellerDashboard } from "../commerce/types";
@@ -131,9 +132,12 @@ export function Dashboard() {
               Confirmation deadlines
             </h2>
             {q.data.confirmDeadlines.length ? (
-              <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-                {q.data.confirmDeadlines.map((d) => (
-                  <li key={d.orderId}>
+              <Stagger
+                as="ul"
+                className="divide-y divide-border rounded-lg border border-border bg-card"
+              >
+                {q.data.confirmDeadlines.map((d, index) => (
+                  <StaggerItem as="li" index={index} key={d.orderId}>
                     <Link
                       to={`/seller/orders/${d.orderId}`}
                       className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-muted"
@@ -148,9 +152,9 @@ export function Dashboard() {
                         <Deadline dueAt={Date.parse(d.dueAt)} />
                       </span>
                     </Link>
-                  </li>
+                  </StaggerItem>
                 ))}
-              </ul>
+              </Stagger>
             ) : (
               <EmptyState
                 title="No orders awaiting confirmation."

@@ -1,10 +1,12 @@
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Button } from "../../../components/ui/button";
+import { Stagger, StaggerItem } from "../../../components/motion/Stagger";
 import { Illustration } from "../../../components/brand/Illustration";
 import { ErrorState } from "../../../components/shared";
 import { useShopperOrders } from "../../commerce/api";
 import type { CheckoutResult } from "../../commerce/types";
 import { ListSkeleton } from "../components/States";
+import { SuccessMoment } from "../components/SuccessMoment";
 import { Amount } from "../components/Amount";
 import { sumMoney } from "../lib";
 import { type } from "../type";
@@ -52,20 +54,30 @@ export default function OrderSuccessPage() {
   return (
     <div className="space-y-6">
       <header>
-        <Illustration
-          name="success-order"
-          size="md"
-          className="justify-start"
-        />
+        <SuccessMoment>
+          <Illustration
+            name="success-order"
+            size="md"
+            className="justify-start"
+          />
+        </SuccessMoment>
         <h1 className={`mt-6 ${type.h1}`}>Order placed and paid</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {fromCheckout ? `Order ${fromCheckout.orderNumber}. ` : ""}
           Each seller ships separately and confirms within 24 hours.
         </p>
       </header>
-      <ul className="divide-y divide-border border-y border-border">
-        {sellerOrders.map((o) => (
-          <li key={o.id} className="flex flex-wrap items-center gap-3 py-3">
+      <Stagger
+        as="ul"
+        className="divide-y divide-border border-y border-border"
+      >
+        {sellerOrders.map((o, index) => (
+          <StaggerItem
+            as="li"
+            index={index}
+            key={o.id}
+            className="flex flex-wrap items-center gap-3 py-3"
+          >
             <span className="min-w-0 flex-1">
               <span className="block font-medium">{o.seller.name}</span>
               <code className="font-mono text-xs text-muted-foreground">
@@ -79,9 +91,9 @@ export default function OrderSuccessPage() {
             >
               Track
             </Link>
-          </li>
+          </StaggerItem>
         ))}
-      </ul>
+      </Stagger>
       <p className="flex flex-wrap items-baseline justify-between gap-x-4">
         <span className="font-medium">Total paid</span>
         <Amount
@@ -91,7 +103,7 @@ export default function OrderSuccessPage() {
       </p>
       <div className="flex flex-wrap gap-2">
         <Button asChild>
-          <Link to="/me/orders?tab=TO_SHIP">View orders</Link>
+          <Link to="/me/orders?status=TO_SHIP">View orders</Link>
         </Button>
         <Button variant="secondary" asChild>
           <Link to="/">Continue shopping</Link>

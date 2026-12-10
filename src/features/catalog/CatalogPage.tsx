@@ -259,7 +259,7 @@ export default function CatalogPage({
                   {[0, 1, 2].map((i) => (
                     <div
                       key={i}
-                      className="h-40 animate-pulse rounded-lg bg-muted motion-reduce:animate-none"
+                      className="h-40 rounded-lg skeleton"
                     />
                   ))}
                 </div>

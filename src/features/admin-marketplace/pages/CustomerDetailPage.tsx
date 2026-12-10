@@ -28,8 +28,8 @@ export default function CustomerDetailPage() {
     return (
       <div role="status" className="space-y-3">
         <span className="sr-only">Loading customer</span>
-        <div className="h-8 w-1/3 rounded-sm bg-muted motion-safe:animate-pulse" />
-        <div className="h-40 rounded-sm bg-muted motion-safe:animate-pulse" />
+        <div className="h-8 w-1/3 rounded-sm skeleton" />
+        <div className="h-40 rounded-sm skeleton" />
       </div>
     );
   const c = customer.data;

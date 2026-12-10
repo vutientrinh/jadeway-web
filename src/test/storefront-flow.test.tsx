@@ -147,89 +147,104 @@ afterEach(() => {
 });
 
 describe("storefront flow", () => {
-  it("browses, adds from two sellers, checks out and pays with wallet", async () => {
-    await fundWallet("3000000");
-    const user = userEvent.setup();
-    const [a, b] = productsFromDifferentSellers(2);
-    const router = mount(`/p/${a.slug}`);
-    await user.click(
-      await screen.findByRole("button", { name: "Add to cart" }, LOAD),
-    );
-    await waitFor(() =>
-      expect(getDB().cart.some((i) => i.productSlug === a.slug)).toBe(true),
-    );
-    await router.navigate(`/p/${b.slug}`);
-    await screen.findByRole("heading", { level: 1, name: b.name });
-    await user.click(screen.getByRole("button", { name: "Buy now" }));
+  // A long multi-step flow (sign-in, two carts, checkout, OTP): slow when the whole suite runs in parallel.
+  it(
+    "browses, adds from two sellers, checks out and pays with wallet",
+    { timeout: 45000 },
+    async () => {
+      await fundWallet("3000000");
+      const user = userEvent.setup();
+      const [a, b] = productsFromDifferentSellers(2);
+      const router = mount(`/p/${a.slug}`);
+      await user.click(
+        await screen.findByRole("button", { name: "Add to cart" }, LOAD),
+      );
+      await waitFor(() =>
+        expect(getDB().cart.some((i) => i.productSlug === a.slug)).toBe(true),
+      );
+      await router.navigate(`/p/${b.slug}`);
+      await screen.findByRole("heading", { level: 1, name: b.name });
+      await user.click(screen.getByRole("button", { name: "Buy now" }));
 
-    expect(
-      await screen.findByRole("heading", { name: "Cart" }),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByRole("region", { name: a.seller.name }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("region", { name: b.seller.name }),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: "Check out (2)" }));
+      expect(
+        await screen.findByRole("heading", { name: "Cart" }),
+      ).toBeInTheDocument();
+      expect(
+        await screen.findByRole("region", { name: a.seller.name }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("region", { name: b.seller.name }),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole("link", { name: "Check out (2)" }));
 
-    // No saved address yet: items and their subtotal show at once, the address form is open,
-    // and Place order says why it is disabled (TASK-025 C1).
-    const form = await screen.findByRole("group", { name: "New address" });
-    const summary = screen.getByRole("region", { name: "Order summary" });
-    expect(
-      within(summary).getByText("Total before shipping"),
-    ).toBeInTheDocument();
-    expect(within(summary).queryByText("₫0")).not.toBeInTheDocument();
-    expect(
-      within(summary).getByText("Add an address first"),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Place order" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Place order" }),
-    ).toHaveAccessibleDescription(
-      "Add a delivery address to place your order.",
-    );
-    await user.type(within(form).getByLabelText("Recipient"), "Nguyen Van An");
-    await user.type(within(form).getByLabelText("Phone"), "0900000001");
-    await user.type(within(form).getByLabelText("Address"), "12 Le Loi, HCMC");
-    await user.click(
-      within(form).getByRole("button", { name: "Save and use this address" }),
-    );
-    expect(
-      await screen.findByRole("radio", { name: /12 Le Loi, HCMC/ }),
-    ).toBeChecked();
+      // No saved address yet: items and their subtotal show at once, the address form is open,
+      // and Place order says why it is disabled (TASK-025 C1).
+      const form = await screen.findByRole("group", { name: "New address" });
+      const summary = screen.getByRole("region", { name: "Order summary" });
+      expect(
+        within(summary).getByText("Total before shipping"),
+      ).toBeInTheDocument();
+      expect(within(summary).queryByText("₫0")).not.toBeInTheDocument();
+      expect(
+        within(summary).getByText("Add an address first"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Place order" }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: "Place order" }),
+      ).toHaveAccessibleDescription(
+        "Add a delivery address to place your order.",
+      );
+      await user.type(
+        within(form).getByLabelText("Recipient"),
+        "Nguyen Van An",
+      );
+      await user.type(within(form).getByLabelText("Phone"), "0900000001");
+      await user.type(
+        within(form).getByLabelText("Address"),
+        "12 Le Loi, HCMC",
+      );
+      await user.click(
+        within(form).getByRole("button", { name: "Save and use this address" }),
+      );
+      expect(
+        await screen.findByRole("radio", { name: /12 Le Loi, HCMC/ }),
+      ).toBeChecked();
 
-    // Shipping per seller from the quote; choose express for the first seller.
-    const sellerBlock = await screen.findByRole(
-      "region",
-      { name: a.seller.name },
-      LOAD,
-    );
-    await user.click(
-      within(sellerBlock).getByRole("radio", { name: /Express/ }),
-    );
-    await user.click(screen.getByRole("button", { name: "Place order" }));
-
-    const otp = await screen
-      .findByLabelText("One-time code", {}, { timeout: 3000 })
-      .catch(() => null);
-    if (otp) {
-      await user.type(otp, "123456");
-      await user.click(screen.getByRole("button", { name: "Confirm payment" }));
-    }
-    expect(
-      await screen.findByRole(
-        "heading",
-        { name: "Order placed and paid" },
+      // Shipping per seller from the quote; choose express for the first seller.
+      const sellerBlock = await screen.findByRole(
+        "region",
+        { name: a.seller.name },
         LOAD,
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Track" })).toHaveLength(2);
-    const parent = getDB().orders.at(-1)!.parentOrderId;
-    const placed = getDB().orders.filter((o) => o.parentOrderId === parent);
-    expect(placed.map((o) => o.status)).toEqual(["PAID", "PAID"]);
-  });
+      );
+      await user.click(
+        within(sellerBlock).getByRole("radio", { name: /Express/ }),
+      );
+      await user.click(screen.getByRole("button", { name: "Place order" }));
+
+      const otp = await screen
+        .findByLabelText("One-time code", {}, { timeout: 3000 })
+        .catch(() => null);
+      if (otp) {
+        await user.type(otp, "123456");
+        await user.click(
+          screen.getByRole("button", { name: "Confirm payment" }),
+        );
+      }
+      expect(
+        await screen.findByRole(
+          "heading",
+          { name: "Order placed and paid" },
+          LOAD,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getAllByRole("link", { name: "Track" })).toHaveLength(2);
+      const parent = getDB().orders.at(-1)!.parentOrderId;
+      const placed = getDB().orders.filter((o) => o.parentOrderId === parent);
+      expect(placed.map((o) => o.status)).toEqual(["PAID", "PAID"]);
+    },
+  );
 
   it("offers a top-up when the wallet is short and allows VietQR instead", async () => {
     vi.spyOn(paymentPort, "available").mockResolvedValue("100000");

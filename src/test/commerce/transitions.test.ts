@@ -71,6 +71,9 @@ describe("payment and seller transitions", () => {
     };
   }
 
+  // Seed prices by index: 2 = T-shirt 249,000 (affordable), 4 = dumbbells 1,690,000 (above the
+  // 1,000,000 demo wallet, below the 2,000,000 per-transaction limit), 17 = floor lamp 790,000
+  // (above the 500,000 limit the limit test sets, affordable otherwise).
   async function checkoutWallet(
     token: string,
     productIndex: number,
@@ -104,7 +107,7 @@ describe("payment and seller transitions", () => {
     const before = (await (await call("/wallets/me", token)).json()) as {
       availableBalance: string;
     };
-    const response = await checkoutWallet(token, 1, "wallet-checkout");
+    const response = await checkoutWallet(token, 2, "wallet-checkout");
     expect(response.status).toBe(200);
     const checkout = (await response.json()) as {
       parentOrderId: string;
@@ -158,7 +161,7 @@ describe("payment and seller transitions", () => {
     const shopper = await authenticateSeedShopper();
     const response = await checkoutWallet(
       shopper.accessToken,
-      2,
+      4,
       "wallet-insufficient",
     );
     const checkout = (await response.json()) as {
@@ -192,7 +195,7 @@ describe("payment and seller transitions", () => {
     ).toBe(200);
     const response = await checkoutWallet(
       shopper.accessToken,
-      1,
+      17,
       "wallet-limit",
     );
     const checkout = (await response.json()) as {

@@ -17,6 +17,15 @@ import { SELLER_USER_IDS } from "../../mocks/commerce/seed";
 import { setSession } from "../../features/banking/client";
 import { sellerRoutes } from "../../features/seller";
 import { ProductForm } from "../../features/seller/ProductForm";
+// jsdom cannot read video metadata: report a 12 s clip, or a long one when the file is named "long".
+vi.mock("../../lib/uploads", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../lib/uploads")>();
+  return {
+    ...actual,
+    readVideoDuration: async (file: Blob) =>
+      (file as File).name.startsWith("long") ? 90 : 12,
+  };
+});
 vi.mock("../../features/banking/AuthContext", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("../../features/banking/AuthContext")>();
@@ -68,6 +77,9 @@ function renderProductFormInBrowserRouterShape() {
   );
 }
 beforeEach(() => {
+  // jsdom has no object URLs: the preview of a picked file is "blob:<name>".
+  URL.createObjectURL = (blob: Blob) => `blob:${(blob as File).name}`;
+  URL.revokeObjectURL = () => {};
   const id = SELLER_USER_IDS[0];
   localStorage.setItem(
     "payment-banking-mock-v3",
@@ -254,10 +266,11 @@ describe("seller routes", () => {
       ).toBe(true),
     );
   });
-  it("adds, reorders, and removes uploaded product images", async () => {
+  it("uploads, reorders and removes product images", async () => {
     const user = userEvent.setup();
     renderRoute("/seller/products/new");
     const upload = await screen.findByLabelText("Add product images");
+    expect(upload).toHaveAttribute("accept", "image/jpeg,image/png,image/webp");
     await user.upload(upload, [
       new File(["first"], "first.png", { type: "image/png" }),
       new File(["second"], "second.png", { type: "image/png" }),
@@ -265,31 +278,167 @@ describe("seller routes", () => {
     ]);
     await waitFor(() =>
       expect(
-        screen.getAllByRole("img", { name: /Product image/ }),
-      ).toHaveLength(3),
+        screen.getByRole("img", { name: "Product image 3" }),
+      ).toHaveAttribute("src", "blob:third.png"),
     );
-    expect(
-      screen.getByRole("img", { name: "Product image 1" }),
-    ).toHaveAttribute("src", "data:image/png;base64,Zmlyc3Q=");
+    const cover = () =>
+      screen.getByRole("img", { name: "Product image 1" }).getAttribute("src");
+    expect(cover()).toBe("blob:first.png");
     await user.click(
       screen.getByRole("button", { name: "Move image 2 earlier" }),
     );
-    expect(
-      screen.getByRole("img", { name: "Product image 1" }),
-    ).toHaveAttribute("src", "data:image/png;base64,c2Vjb25k");
+    expect(cover()).toBe("blob:second.png");
     await user.click(
       screen.getByRole("button", { name: "Set image 3 as cover" }),
     );
-    expect(
-      screen.getByRole("img", { name: "Product image 1" }),
-    ).toHaveAttribute("src", "data:image/png;base64,dGhpcmQ=");
+    expect(cover()).toBe("blob:third.png");
     await user.click(screen.getByRole("button", { name: "Remove image 1" }));
     expect(screen.getAllByRole("img", { name: /Product image/ })).toHaveLength(
       2,
     );
+    expect(cover()).toBe("blob:second.png");
+  });
+  it("refuses an image over 5 MB or of the wrong type with the contract message", async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    renderRoute("/seller/products/new");
+    const upload = await screen.findByLabelText("Add product images");
+    const big = new File(["x"], "big.png", { type: "image/png" });
+    Object.defineProperty(big, "size", { value: 6 * 1024 * 1024 });
+    await user.upload(upload, big);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Images must be JPG, PNG or WebP, up to 5 MB.",
+    );
+    expect(screen.queryByRole("img", { name: /Product image/ })).toBeNull();
+    expect(screen.queryByText(/1 MB each/)).toBeNull();
+  });
+  it("saves uploaded images as upload references, not data URIs", async () => {
+    const user = userEvent.setup();
+    renderRoute("/seller/products/new");
+    await user.type(await screen.findByLabelText(/Product name/), "Ref item");
+    await user.click(await screen.findByRole("combobox", { name: "Category" }));
+    await user.click(
+      await screen.findByRole("option", { name: /^Electronics$/ }),
+    );
+    await user.type(
+      screen.getByLabelText(/Description/),
+      "Stored by reference.",
+    );
+    await user.type(screen.getByLabelText("SKU for variant 1"), "REF-1");
+    await user.type(screen.getByLabelText("Price for variant 1"), "99000");
+    await user.upload(await screen.findByLabelText("Add product images"), [
+      new File(["one"], "one.png", { type: "image/png" }),
+    ]);
+    await screen.findByRole("img", { name: "Product image 1" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled(),
+    );
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => {
+      const saved = getDB().products.find((p) => p.name === "Ref item");
+      expect(saved?.images).toHaveLength(1);
+      expect(saved?.images[0]).not.toMatch(/^data:/);
+    });
+  });
+  it("adds, replaces and removes the one product video", async () => {
+    const user = userEvent.setup();
+    renderRoute("/seller/products/new");
+    const input = await screen.findByLabelText("Add product video");
+    expect(input).toHaveAttribute("accept", "video/mp4");
+    await user.upload(
+      input,
+      new File(["v1"], "clip.mp4", { type: "video/mp4" }),
+    );
+    const preview = await screen.findByLabelText("Product video preview");
+    await waitFor(() =>
+      expect(preview).toHaveAttribute("src", "blob:clip.mp4"),
+    );
+    expect(screen.getByText("Replace video")).toBeInTheDocument();
+    await user.upload(
+      screen.getByLabelText("Add product video"),
+      new File(["v2"], "second.mp4", { type: "video/mp4" }),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("Product video preview")).toHaveAttribute(
+        "src",
+        "blob:second.mp4",
+      ),
+    );
+    await user.click(screen.getByRole("button", { name: "Remove video" }));
+    expect(screen.queryByLabelText("Product video preview")).toBeNull();
+    expect(screen.getByText("Add video")).toBeInTheDocument();
+  });
+  it("keeps the valid images of a batch that has one bad file", async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    renderRoute("/seller/products/new");
+    const big = new File(["x"], "big.png", { type: "image/png" });
+    Object.defineProperty(big, "size", { value: 6 * 1024 * 1024 });
+    await user.upload(await screen.findByLabelText("Add product images"), [
+      new File(["a"], "a.png", { type: "image/png" }),
+      big,
+      new File(["b"], "b.png", { type: "image/png" }),
+    ]);
     expect(
-      screen.getByRole("img", { name: "Product image 1" }),
-    ).toHaveAttribute("src", "data:image/png;base64,c2Vjb25k");
+      await screen.findByRole("img", { name: "Product image 2" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Product image 3" })).toBeNull();
+    expect(await screen.findByRole("alert")).toHaveTextContent("5 MB");
+  });
+  it("saves a draft with a new video, with its duration, and shows one toast", async () => {
+    const user = userEvent.setup();
+    renderRoute("/seller/products/new");
+    await user.type(await screen.findByLabelText(/Product name/), "Clip lamp");
+    await user.upload(
+      await screen.findByLabelText("Add product video"),
+      new File(["v"], "clip.mp4", { type: "video/mp4" }),
+    );
+    await screen.findByLabelText("Product video preview");
+    await user.click(await screen.findByRole("combobox", { name: "Category" }));
+    await user.click(
+      await screen.findByRole("option", { name: /^Electronics$/ }),
+    );
+    await user.type(
+      screen.getByLabelText(/Description/),
+      "A lamp with a clip.",
+    );
+    await user.type(screen.getByLabelText("SKU for variant 1"), "CLIP-1");
+    await user.type(screen.getByLabelText("Price for variant 1"), "99000");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() =>
+      expect(
+        getDB().products.find((p) => p.name === "Clip lamp")?.video,
+      ).toBeTruthy(),
+    );
+    expect(
+      getDB().products.find((p) => p.name === "Clip lamp")?.video
+        ?.durationSeconds,
+    ).toBe(12);
+  });
+  it("clears the image error after a later good video upload", async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    renderRoute("/seller/products/new");
+    await user.upload(
+      await screen.findByLabelText("Add product images"),
+      new File(["x"], "notes.txt", { type: "text/plain" }),
+    );
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await user.upload(
+      screen.getByLabelText("Add product video"),
+      new File(["v"], "clip.mp4", { type: "video/mp4" }),
+    );
+    await screen.findByLabelText("Product video preview");
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+  it("rejects a video longer than 60 seconds", async () => {
+    const user = userEvent.setup();
+    renderRoute("/seller/products/new");
+    await user.upload(
+      await screen.findByLabelText("Add product video"),
+      new File(["v"], "long.mp4", { type: "video/mp4" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Video must be MP4, up to 50 MB and 60 seconds.",
+    );
+    expect(screen.queryByLabelText("Product video preview")).toBeNull();
   });
   it("keeps draft saves available while review submission requires a complete gallery", async () => {
     const user = userEvent.setup();
@@ -341,6 +490,12 @@ describe("seller routes", () => {
       new File(["two"], "two.png", { type: "image/png" }),
       new File(["three"], "three.png", { type: "image/png" }),
     ]);
+    await screen.findByRole("img", { name: "Product image 3" });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Submit for review" }),
+      ).toBeEnabled(),
+    );
     await user.click(screen.getByRole("button", { name: "Submit for review" }));
     await waitFor(() =>
       expect(
@@ -432,6 +587,110 @@ describe("seller routes", () => {
       ).toBe("New Shop"),
     );
     expect(await screen.findByLabelText(/Owner full name/)).toBeInTheDocument();
+  });
+  it("uploads the ID photos and documents by reference in onboarding", async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    const id = SELLER_USER_IDS[3];
+    localStorage.setItem(
+      "payment-banking-mock-v3",
+      JSON.stringify({
+        users: [
+          {
+            id,
+            phone: "new-seller",
+            fullName: "Seller",
+            roles: ["SELLER_OWNER"],
+            status: "ACTIVE",
+          },
+        ],
+        sessions: { token: id },
+        addresses: {},
+      }),
+    );
+    const application = getDB().onboarding[getDB().sellers[3].id];
+    application.steps.shop = {
+      shopName: "Shop",
+      slug: "shop",
+      description: "d",
+      location: "Hanoi",
+      contactPhone: "0900000001",
+      contactEmail: "s@example.com",
+    };
+    application.currentStep = "owner";
+    renderRoute("/seller/onboarding");
+    await user.type(await screen.findByLabelText(/Owner full name/), "Seller");
+    await user.type(screen.getByLabelText(/Date of birth/), "1990-01-01");
+    await user.type(screen.getByLabelText(/ID number/), "012345678901");
+    const front = await screen.findByLabelText(/^ID card, front/);
+    expect(front).toHaveAttribute("accept", "image/jpeg,image/png,image/webp");
+    await user.click(screen.getByRole("button", { name: "Save and continue" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      'Choose a file for "ID card, front".',
+    );
+    await user.upload(
+      front,
+      new File(["f"], "front.jpg", { type: "image/jpeg" }),
+    );
+    await user.upload(
+      screen.getByLabelText(/^ID card, back/),
+      new File(["b"], "back.jpg", { type: "image/jpeg" }),
+    );
+    await waitFor(() => expect(screen.getAllByText("Ready")).toHaveLength(2));
+    await user.click(screen.getByRole("button", { name: "Save and continue" }));
+    await waitFor(() => {
+      const owner = application.steps.owner as unknown as {
+        idFrontImage: { objectKey: string; name: string };
+      };
+      expect(owner.idFrontImage.objectKey).toMatch(/^seller-documents\//);
+      expect(owner.idFrontImage.name).toBe("front.jpg");
+    });
+    // A PDF is a valid business document; a 6 MB one is not (10 MB limit for documents).
+    const docs = await screen.findByLabelText(/^Business documents/);
+    expect(docs).toHaveAttribute(
+      "accept",
+      "image/jpeg,image/png,image/webp,application/pdf",
+    );
+    await user.upload(
+      docs,
+      new File(["p"], "licence.pdf", { type: "application/pdf" }),
+    );
+    await screen.findByText("Ready");
+    await user.click(screen.getByRole("button", { name: "Save and continue" }));
+    await waitFor(() => {
+      const documents = application.steps.documents as unknown as {
+        documents: { name: string }[];
+      };
+      expect(documents.documents.map((d) => d.name)).toEqual(["licence.pdf"]);
+    });
+  });
+  it("uploads the shop logo and saves it by reference", async () => {
+    const user = userEvent.setup();
+    renderRoute("/seller/settings");
+    const input = await screen.findByLabelText(/(Upload|Replace) logo file/);
+    expect(input).toHaveAttribute("accept", "image/jpeg,image/png,image/webp");
+    await user.upload(
+      input,
+      new File(["l"], "logo.png", { type: "image/png" }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("img", { name: "Current logo" })).toHaveAttribute(
+        "src",
+        "blob:logo.png",
+      ),
+    );
+    await user.type(screen.getByLabelText(/Description/), "A small shop");
+    await user.type(screen.getByLabelText(/Contact phone/), "0900000001");
+    await user.type(
+      screen.getByLabelText(/Contact email/),
+      "seller@example.com",
+    );
+    await user.click(screen.getByRole("button", { name: "Save settings" }));
+    await waitFor(() =>
+      expect(getDB().settings[getDB().sellers[0].id].logoUrl).toMatch(
+        /_mock\/uploads\//,
+      ),
+    );
+    expect(screen.queryByText(/Up to 1 MB/)).toBeNull();
   });
   it("shows the onboarding review status after submission", async () => {
     const sellerId = getDB().sellers[0].id;

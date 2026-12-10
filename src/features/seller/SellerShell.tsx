@@ -7,6 +7,7 @@ import {
 } from "react-router-dom";
 import { Button, IconButton } from "../../components/ui/button";
 import { Page } from "../../components/layout/Page";
+import { useAreaTitle } from "../../app/titles";
 import { ThemeSwitch } from "../../components/layout/ThemeSwitch";
 import { PopoverPanel } from "../../components/PopoverPanel";
 import { Logo } from "@/components/brand/Logo";
@@ -34,6 +35,7 @@ const links = [
 ];
 export function SellerShell() {
   const { pathname } = useLocation();
+  useAreaTitle("Seller Center", links);
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const settings = useSellerSettings();
@@ -165,7 +167,11 @@ export function SellerShell() {
             </NavLink>
           ))}
         </nav>
-        <main id="seller-main" tabIndex={-1} className="min-w-0 flex-1">
+        <main
+          id="seller-main"
+          tabIndex={-1}
+          className="route-content min-w-0 flex-1"
+        >
           <Page width={pageWidth} className="py-5 md:py-8">
             <Outlet />
           </Page>

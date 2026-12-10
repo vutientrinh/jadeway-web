@@ -1,3 +1,4 @@
+import { Stagger, StaggerItem } from "../../../components/motion/Stagger";
 import type { ProductSummary } from "../../commerce/types";
 import { useQuickAdd } from "../hooks";
 import { productGridClass } from "../lib";
@@ -17,17 +18,22 @@ export function ProductGrid({
   const { quickAdd, pendingId, picking, closePicker } = useQuickAdd();
   return (
     <>
-      <ul className={className} aria-label={label}>
-        {products.map((product) => (
-          <li key={product.id} className="flex min-w-0">
+      <Stagger as="ul" className={className} aria-label={label}>
+        {products.map((product, index) => (
+          <StaggerItem
+            as="li"
+            index={index}
+            key={product.id}
+            className="flex min-w-0"
+          >
             <ProductCard
               product={product}
               adding={pendingId === product.id}
               onAddToCart={(p) => void quickAdd(p)}
             />
-          </li>
+          </StaggerItem>
         ))}
-      </ul>
+      </Stagger>
       <QuickPickDialog
         product={picking}
         onOpenChange={(open) => !open && closePicker()}

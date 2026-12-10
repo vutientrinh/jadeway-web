@@ -109,7 +109,7 @@ describe("ProductCardView", () => {
     expect(screen.queryByRole("link")).toBeNull();
     const btn = screen.getByRole("button", { name: /Choose options for Lamp/ });
     expect(btn).toBeDisabled();
-    expect(screen.getByText("Choose options")).toBeInTheDocument();
+    expect(screen.getByText("Options")).toBeInTheDocument();
     expect(screen.getByText("−33%")).toBeInTheDocument();
   });
   it("links and adds to cart when wired", async () => {

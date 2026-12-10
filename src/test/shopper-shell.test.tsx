@@ -164,7 +164,7 @@ describe("ShopperShell cart badge", () => {
       screen.getByRole("button", { name: "Account menu, Minh An" }),
     );
     const addresses = screen.getByRole("link", { name: "Addresses" });
-    expect(addresses).toHaveAttribute("href", "/me?tab=addresses");
+    expect(addresses).toHaveAttribute("href", "/me/addresses");
     expect(
       screen.queryByRole("link", { name: "Security" }),
     ).not.toBeInTheDocument();

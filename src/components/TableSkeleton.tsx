@@ -8,7 +8,7 @@ export function TableSkeleton({
   columns?: number;
   label?: string;
 }) {
-  const pulse = "rounded-sm bg-muted motion-safe:animate-pulse";
+  const pulse = "rounded-sm skeleton";
   return (
     <div role="status" aria-busy="true" aria-label={label}>
       <div

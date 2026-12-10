@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { SegmentedControl } from "../../components/ui/segmented-control";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
 import { Field } from "../../components/ui/field";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { ChevronLeft } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "../../components/ui/button";
 import { Illustration } from "../../components/brand/Illustration";
@@ -32,10 +32,10 @@ type AddressMutation = {
   method: "POST" | "PUT" | "DELETE";
   body: Partial<AddressInput>;
 };
-const accountSections: { id: AccountSection; label: string }[] = [
-  { id: "profile", label: "Profile" },
-  { id: "addresses", label: "Addresses" },
-  { id: "verification", label: "Verification" },
+const accountSections: { id: AccountSection; label: string; to: string }[] = [
+  { id: "profile", label: "Profile", to: "/me/profile" },
+  { id: "addresses", label: "Addresses", to: "/me/addresses" },
+  { id: "verification", label: "Verification", to: "/me/verify" },
 ];
 function fullAddress(value: string) {
   const [street = "", ward = "", district = "", ...province] = value
@@ -48,33 +48,48 @@ function fullAddress(value: string) {
     province: province.join(", "),
   };
 }
-function initials(name: string) {
+/** Sub-page chrome: links (not state) so Back works; "‹ Account" below 768 px. */
+function AccountNav({ active }: { active: AccountSection }) {
+  const current = accountSections.find((section) => section.id === active);
   return (
-    name
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join("") || "U"
+    <>
+      <Link
+        to="/me"
+        className="inline-flex min-h-11 items-center gap-1 text-sm text-primary md:hidden"
+      >
+        <ChevronLeft size={18} aria-hidden="true" />
+        Account
+      </Link>
+      <nav
+        aria-label="Account"
+        className="hidden border-b border-border md:block"
+      >
+        <ul className="flex gap-2">
+          {accountSections.map((section) => (
+            <li key={section.id}>
+              <Link
+                to={section.to}
+                aria-current={section.id === active ? "page" : undefined}
+                className={`inline-flex min-h-11 items-center border-b-2 px-4 text-sm font-medium ${section.id === active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+              >
+                {section.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <h1 className="text-2xl font-semibold">{current?.label}</h1>
+    </>
   );
 }
 
-export default function Account({ verify = false }: { verify?: boolean }) {
+export default function Account({
+  section: activeSection,
+}: {
+  section: AccountSection;
+}) {
   const { user, setUser } = useAuth();
   const queryClient = useQueryClient();
-  // The open tab lives in the URL (`/me?tab=addresses`) so menu links and Back work.
-  const [params, setParams] = useSearchParams();
-  const activeSection =
-    accountSections.find((section) => section.id === params.get("tab"))?.id ??
-    "profile";
-  function openSection(section: AccountSection) {
-    if (section === activeSection) return;
-    const next = new URLSearchParams(params);
-    if (section === "profile") next.delete("tab");
-    else next.set("tab", section);
-    setParams(next);
-  }
   const [profileName, setProfileName] = useState(user?.fullName ?? "");
   const [profileEmail, setProfileEmail] = useState(user?.email ?? "");
   const [editing, setEditing] = useState<Address | null>(null);
@@ -90,12 +105,12 @@ export default function Account({ verify = false }: { verify?: boolean }) {
   const addresses = useQuery({
     queryKey: ["me", "addresses"],
     queryFn: () => request<Address[]>("/me/addresses"),
-    enabled: !verify,
+    enabled: activeSection === "addresses",
   });
   const wallet = useQuery({
     queryKey: ["wallet", "me"],
     queryFn: () => request<Wallet>("/wallets/me"),
-    enabled: !verify && (user?.kycTier ?? 0) > 0,
+    enabled: activeSection === "verification" && (user?.kycTier ?? 0) > 0,
   });
   const profileMutation = useMutation({
     mutationFn: (body: { fullName: string; email: string }) =>
@@ -220,66 +235,6 @@ export default function Account({ verify = false }: { verify?: boolean }) {
     });
   }
 
-  if (verify) {
-    return (
-      <section className="space-y-5">
-        <header>
-          <p className="text-sm font-medium text-primary">
-            Account · Verification
-          </p>
-          <h1 className="mt-1 text-h2 font-semibold">Verify identity</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Tier 1 verification opens your wallet and raises your account
-            limits.
-          </p>
-        </header>
-        {user?.kycTier ? (
-          <div className="rounded-lg border border-border bg-card p-5">
-            <h2 className="font-semibold">Tier 1 verified</h2>
-            <Link
-              className="mt-3 inline-block text-primary underline"
-              to="/wallet"
-            >
-              View wallet
-            </Link>
-          </div>
-        ) : (
-          <form
-            onSubmit={submitVerification}
-            className="space-y-4 rounded-lg border border-border bg-card p-5"
-          >
-            {[
-              ["fullName", "Full name", "text"],
-              ["dateOfBirth", "Date of birth", "date"],
-              ["idNumber", "ID number", "text"],
-            ].map(([name, label, type]) => (
-              <Field key={name} label={label} required>
-                <Input
-                  required
-                  type={type}
-                  name={name}
-                  defaultValue={
-                    name === "fullName" ? user?.fullName : undefined
-                  }
-                />
-              </Field>
-            ))}
-            <Button type="submit" disabled={verificationMutation.isPending}>
-              {verificationMutation.isPending
-                ? "Submitting…"
-                : "Verify identity"}
-            </Button>
-            {verificationMutation.error && (
-              <p role="alert" className="text-sm text-destructive">
-                {verificationMutation.error.message}
-              </p>
-            )}
-          </form>
-        )}
-      </section>
-    );
-  }
-
   const phone = user?.phone ?? "";
   const isProfileDirty =
     profileName !== (user?.fullName ?? "") ||
@@ -288,39 +243,7 @@ export default function Account({ verify = false }: { verify?: boolean }) {
 
   return (
     <div className="space-y-6 pb-8">
-      <header className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-card p-5 sm:p-7">
-        <div
-          aria-hidden="true"
-          className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-primary/10 text-xl font-semibold text-primary"
-        >
-          {initials(user?.fullName ?? "")}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm text-muted-foreground">Shopper account</p>
-          <h1 className="truncate text-h2 font-semibold">
-            {user?.fullName || "Your account"}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{phone}</p>
-        </div>
-        <span className="rounded-full border border-border bg-muted px-3 py-1 text-sm font-medium">
-          Tier {user?.kycTier ?? 0}
-        </span>
-        {(user?.kycTier ?? 0) < 1 && (
-          <Button asChild className="w-full sm:w-auto">
-            <Link to="/me/verify">Verify to raise limits</Link>
-          </Button>
-        )}
-      </header>
-
-      <SegmentedControl
-        label="Account sections"
-        value={activeSection}
-        onValueChange={(id) => openSection(id as typeof activeSection)}
-        segments={accountSections.map((section) => ({
-          value: section.id,
-          label: section.label,
-        }))}
-      />
+      <AccountNav active={activeSection} />
 
       {activeSection === "profile" && (
         <section
@@ -328,7 +251,7 @@ export default function Account({ verify = false }: { verify?: boolean }) {
           className="max-w-3xl rounded-lg border border-border bg-card p-5 sm:p-7"
         >
           <h2 id="profile-heading" className="text-lg font-semibold">
-            Profile
+            Personal details
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Manage the details used for your orders and account.
@@ -469,10 +392,7 @@ export default function Account({ verify = false }: { verify?: boolean }) {
               className="space-y-3"
             >
               {[1, 2].map((row) => (
-                <div
-                  key={row}
-                  className="h-24 animate-pulse rounded-lg bg-muted"
-                />
+                <div key={row} className="h-24 rounded-xl skeleton" />
               ))}
             </div>
           ) : addresses.isError ? (
@@ -619,19 +539,41 @@ export default function Account({ verify = false }: { verify?: boolean }) {
               </div>
             </>
           ) : (
-            <div className="mt-5 rounded-lg border border-border p-4">
-              <h3 className="font-semibold">Tier 1 unlocks your wallet</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Verify your identity to open a wallet and access the demo Tier 1
-                balance and transfer limits.
+            <form
+              onSubmit={submitVerification}
+              className="mt-5 max-w-md space-y-4"
+            >
+              <p className="text-sm text-muted-foreground">
+                Tier 1 verification opens your wallet and raises your account
+                limits.
               </p>
-              <Link
-                to="/me/verify"
-                className="mt-4 inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
-              >
-                Start verification
-              </Link>
-            </div>
+              {[
+                ["fullName", "Full name", "text"],
+                ["dateOfBirth", "Date of birth", "date"],
+                ["idNumber", "ID number", "text"],
+              ].map(([name, label, type]) => (
+                <Field key={name} label={label} required>
+                  <Input
+                    required
+                    type={type}
+                    name={name}
+                    defaultValue={
+                      name === "fullName" ? user?.fullName : undefined
+                    }
+                  />
+                </Field>
+              ))}
+              <Button type="submit" disabled={verificationMutation.isPending}>
+                {verificationMutation.isPending
+                  ? "Submitting…"
+                  : "Verify identity"}
+              </Button>
+              {verificationMutation.error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {verificationMutation.error.message}
+                </p>
+              )}
+            </form>
           )}
         </section>
       )}

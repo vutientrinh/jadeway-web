@@ -128,7 +128,7 @@ export function OrderItemRow({ item }: { item: OrderLine }) {
 
 /** Same shape as the loaded page: header, progress band, two columns. */
 export function OrderDetailSkeleton() {
-  const pulse = "rounded-sm bg-muted motion-safe:animate-pulse";
+  const pulse = "rounded-sm skeleton";
   return (
     <div role="status" aria-busy="true">
       <span className="sr-only">Loading order</span>

@@ -142,45 +142,64 @@ export function ReturnItemsList({ items }: { items: ReturnItem[] }) {
   );
 }
 
-/** Photo thumbnails. Stored file names (no image data) are shown as labelled tiles. */
+/** One photo tile: a private file as read back, or a local upload in progress. */
+export interface PhotoItem {
+  url: string;
+  name: string;
+  /** 0..1 while uploading; omitted when done. */
+  progress?: number;
+}
+
+/** Photo thumbnails with an optional upload progress bar and remove button. */
 export function PhotoGrid({
   photos,
   onRemove,
 }: {
-  photos: string[];
+  photos: PhotoItem[];
   onRemove?: (index: number) => void;
 }) {
   if (!photos.length) return null;
   return (
     <ul className="flex flex-wrap gap-2" aria-label="Photos">
-      {photos.map((photo, i) => (
-        <li key={`${i}-${photo.slice(-24)}`} className="relative">
-          {photo.startsWith("data:") || photo.startsWith("http") ? (
-            <img
-              src={photo}
-              alt={`Photo ${i + 1}`}
-              width={80}
-              height={80}
-              className="h-20 w-20 rounded-md border border-border bg-muted object-cover"
-            />
-          ) : (
-            <span className="grid h-20 w-20 place-items-center rounded-md border border-border bg-muted px-1 text-center text-xs text-muted-foreground">
-              {photo}
-            </span>
-          )}
-          {onRemove && (
-            <IconButton
-              variant="secondary"
-              size="sm"
-              onClick={() => onRemove(i)}
-              aria-label={`Remove photo ${i + 1}`}
-              className="absolute -right-2 -top-2 rounded-full"
-            >
-              <span aria-hidden="true">×</span>
-            </IconButton>
-          )}
-        </li>
-      ))}
+      {photos.map((photo, i) => {
+        const uploading = photo.progress !== undefined && photo.progress < 1;
+        return (
+          <li key={`${i}-${photo.name}`} className="relative">
+            {photo.url ? (
+              <img
+                src={photo.url}
+                alt={`Photo ${i + 1}`}
+                width={80}
+                height={80}
+                className="h-20 w-20 rounded-md border border-border bg-muted object-cover"
+              />
+            ) : (
+              <span className="grid h-20 w-20 place-items-center rounded-md border border-border bg-muted px-1 text-center text-xs text-muted-foreground">
+                {photo.name}
+              </span>
+            )}
+            {uploading && (
+              <progress
+                aria-label={`Uploading photo ${i + 1}`}
+                max={1}
+                value={photo.progress}
+                className="absolute inset-x-1 bottom-1 h-1 w-[calc(100%-0.5rem)] overflow-hidden rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-background/70 [&::-webkit-progress-value]:bg-primary"
+              />
+            )}
+            {onRemove && (
+              <IconButton
+                variant="secondary"
+                size="sm"
+                onClick={() => onRemove(i)}
+                aria-label={`Remove photo ${i + 1}`}
+                className="absolute -right-2 -top-2 rounded-full"
+              >
+                <span aria-hidden="true">×</span>
+              </IconButton>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

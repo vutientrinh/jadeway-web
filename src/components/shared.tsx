@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { formatMoney } from "../lib/money";
+import { CountUp } from "./motion/CountUp";
 import { Illustration } from "./brand/Illustration";
 import type { IllustrationName } from "./brand/illustrations";
 import { Link, type To } from "react-router-dom";
@@ -71,12 +72,15 @@ export function MoneyText({
   size = "default",
   tone = "default",
   sign,
+  countUp = false,
 }: {
   amount: string;
   currency?: string;
   size?: "default" | "small" | "display";
   tone?: "default" | "success" | "muted";
   sign?: "minus" | "plus";
+  /** Count from the previous amount to the new one when it changes (balances, totals; TASK-030). */
+  countUp?: boolean;
 }) {
   const formatted = formatMoney(amount, currency);
   const locale =
@@ -90,9 +94,17 @@ export function MoneyText({
   })
     .formatToParts(0)
     .find((part) => part.type === "currency")?.value;
-  const value = currencyMark
-    ? formatted.replace(currencyMark, "").trim()
-    : formatted;
+  const toValue = (text: string) =>
+    currencyMark ? text.replace(currencyMark, "").trim() : text;
+  const value = toValue(formatted);
+  const showValue = countUp ? (
+    <CountUp
+      value={amount}
+      render={(frame) => <>{toValue(formatMoney(frame, currency))}</>}
+    />
+  ) : (
+    value
+  );
   return (
     <span
       aria-label={`${sign === "minus" ? "−" : sign === "plus" ? "+" : ""}${formatted}`}
@@ -100,7 +112,7 @@ export function MoneyText({
     >
       {sign === "minus" && "−"}
       {sign === "plus" && <span className="text-success">+</span>}
-      {value}
+      {showValue}
       {currencyMark && (
         <span className="ml-0.5 text-[0.7em] font-normal text-muted-foreground">
           {currencyMark}

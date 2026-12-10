@@ -46,6 +46,25 @@ function Preview({ product }: { product: ModerationProduct }) {
           Rejected: {product.rejectionReason}
         </p>
       )}
+      {product.video && (
+        <section aria-label="Product video" className="space-y-2">
+          <h3 className="text-sm font-medium">
+            Video ·{" "}
+            <span className="tabular-nums text-muted-foreground">
+              {Math.round(product.video.durationSeconds)} s
+            </span>
+          </h3>
+          {/* Review it before approving: controls only, no autoplay. */}
+          <video
+            src={product.video.url}
+            poster={product.video.posterUrl}
+            controls
+            preload="metadata"
+            aria-label={`${product.name}, product video`}
+            className="aspect-video w-full max-w-xl rounded-md border border-border bg-muted"
+          />
+        </section>
+      )}
       <ul className="flex gap-2 overflow-x-auto" aria-label="Images">
         {(product.images.length ? product.images : [product.imageUrl]).map(
           (src, i) => (
@@ -196,10 +215,7 @@ export default function ModerationPage() {
           <div role="status" className="space-y-2">
             <span className="sr-only">Loading queue</span>
             {Array.from({ length: 4 }, (_, i) => (
-              <div
-                key={i}
-                className="h-14 rounded-sm bg-muted motion-safe:animate-pulse"
-              />
+              <div key={i} className="h-14 rounded-sm skeleton" />
             ))}
           </div>
         ) : rows.length === 0 ? (

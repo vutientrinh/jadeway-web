@@ -157,7 +157,7 @@ describe("W-19 orders list (S-09)", () => {
 
     await user.click(within(tabs).getByRole("link", { name: /^Delivered/ }));
     await waitFor(
-      () => expect(router.state.location.search).toBe("?tab=DELIVERED"),
+      () => expect(router.state.location.search).toBe("?status=DELIVERED"),
       LOAD,
     );
     const deliveredList = await screen.findByRole(
@@ -241,15 +241,29 @@ describe("W-20 order detail (S-10)", () => {
 
     const confirm = screen.getByRole("button", { name: "Confirm received" });
     expect(confirm).toHaveAccessibleDescription(
-      /releases your payment to the seller/,
+      /seller is paid when the return window ends/,
     );
     await user.click(confirm);
-    await waitFor(
-      async () =>
-        expect(
-          (await api<OrderDetail>(`/me/orders/${delivered!.id}`)).status,
-        ).toBe("COMPLETED"),
-      LOAD,
+    // G12: confirming only records it. The order stays DELIVERED until the daily job runs.
+    expect(
+      await screen.findByText(/Received\. Completes on/, undefined, LOAD),
+    ).toBeVisible();
+    const confirmed = await api<OrderDetail>(`/me/orders/${delivered!.id}`);
+    expect(confirmed.status).toBe("DELIVERED");
+    expect(confirmed.receivedConfirmedAt).toBeDefined();
+    expect(confirmed.actions).not.toContain("CONFIRM_RECEIVED");
+    expect(
+      screen.queryByRole("button", { name: "Confirm received" }),
+    ).not.toBeInTheDocument();
+
+    // Not due yet: the real job leaves it alone, `force` completes it.
+    await api("/dev/orders/complete-due", {});
+    expect((await api<OrderDetail>(`/me/orders/${delivered!.id}`)).status).toBe(
+      "DELIVERED",
+    );
+    await api("/dev/orders/complete-due?force=true", {});
+    expect((await api<OrderDetail>(`/me/orders/${delivered!.id}`)).status).toBe(
+      "COMPLETED",
     );
   });
 

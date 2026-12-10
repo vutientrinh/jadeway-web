@@ -84,7 +84,7 @@ export function HeroSkeleton() {
   return (
     <div role="status" aria-busy="true">
       <span className="sr-only">Loading featured campaigns</span>
-      <div className="min-h-[248px] rounded-lg bg-muted motion-safe:animate-pulse sm:min-h-[280px] lg:min-h-[320px]" />
+      <div className="min-h-[248px] rounded-lg skeleton sm:min-h-[280px] lg:min-h-[320px]" />
       <div className="mt-3 h-11" />
     </div>
   );
@@ -165,12 +165,17 @@ export function HeroCarousel({ campaigns }: { campaigns: Campaign[] }) {
               inert={!current}
               data-tone={c.tone}
               className={cn(
-                "col-start-1 row-start-1 grid min-h-[248px] items-center gap-6 rounded-lg p-6 transition-opacity duration-[600ms] ease-[cubic-bezier(.2,0,0,1)] motion-reduce:duration-[120ms] sm:min-h-[280px] sm:grid-cols-[minmax(0,1fr)_minmax(0,42%)] sm:p-8 lg:min-h-[320px] lg:p-12",
+                "col-start-1 row-start-1 grid min-h-[248px] items-center gap-6 rounded-lg p-6 transition-opacity duration-[var(--duration-hero)] ease-[var(--ease-standard)] motion-reduce:duration-[var(--duration-fast)] sm:min-h-[280px] sm:grid-cols-[minmax(0,1fr)_minmax(0,42%)] sm:p-8 lg:min-h-[320px] lg:p-12",
                 tone.surface,
                 current ? "opacity-100" : "pointer-events-none opacity-0",
               )}
             >
-              <div className="max-w-[36ch] space-y-3">
+              <div
+                className={cn(
+                  "max-w-[36ch] space-y-3 transition-[transform,opacity] duration-[var(--duration-hero)] ease-[var(--ease-standard)] motion-reduce:translate-y-0 motion-reduce:duration-[var(--duration-fast)]",
+                  current ? "translate-y-0" : "translate-y-2",
+                )}
+              >
                 <h2 className={type.h1}>{c.title}</h2>
                 <p className={cn("text-base", tone.subtitle)}>{c.subtitle}</p>
                 <Link
@@ -224,7 +229,7 @@ export function HeroCarousel({ campaigns }: { campaigns: Campaign[] }) {
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "h-2 rounded-full transition-colors duration-200",
+                    "h-2 rounded-full transition-colors duration-[var(--duration-base)]",
                     i === active
                       ? "w-6 bg-primary"
                       : "w-2 bg-input group-hover:bg-muted-foreground",

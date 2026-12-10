@@ -26,6 +26,7 @@ import { Command } from "cmdk";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { applyTheme, getTheme, type Theme } from "./theme";
 import { useAuth } from "../features/banking/AuthContext";
+import { useAreaTitle } from "./titles";
 import { adminMarketplaceNav } from "../features/admin-marketplace/routes";
 import { Page } from "../components/layout/Page";
 import { ThemeSwitch } from "../components/layout/ThemeSwitch";
@@ -57,8 +58,9 @@ const breadcrumbLabels: Record<string, string> = {
   moderation: "Moderation",
   "marketplace-orders": "Marketplace orders",
 };
+const dashboardLinks = [["/admin", "Dashboard", LayoutDashboard]] as const;
+/** The first-phase payment console (decision G14 keeps it), grouped apart from the marketplace. */
 const workspaceLinks = [
-  ["/admin", "Dashboard", LayoutDashboard],
   ["/admin/customers", "Customers", Users],
   ["/admin/products", "Products", Package],
   ["/admin/orders", "Orders", ShoppingCart],
@@ -75,13 +77,23 @@ const bankingLinks = [
 const marketplaceLinks = adminMarketplaceNav.map(
   ({ to, label, icon }) => [to, label, icon] as const,
 );
-const links = [...workspaceLinks, ...marketplaceLinks, ...bankingLinks];
+const links = [
+  ...dashboardLinks,
+  ...workspaceLinks,
+  ...marketplaceLinks,
+  ...bankingLinks,
+];
+const marketplaceStart = dashboardLinks.length + workspaceLinks.length;
 /** Command K on Apple keyboards, "Ctrl K" everywhere else; the key handler accepts both. */
 function searchShortcutLabel() {
   return /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? "\u2318K" : "Ctrl K";
 }
 export function AppShell() {
   const auth = useAuth();
+  useAreaTitle(
+    "Admin",
+    links.map(([to, label]) => ({ to, label })),
+  );
   const [collapsed, setCollapsed] = useState(false),
     [drawer, setDrawer] = useState(false),
     [search, setSearch] = useState(false),
@@ -158,12 +170,17 @@ export function AppShell() {
     <nav aria-label="Main navigation" className="space-y-1">
       {links.map(([to, label, Icon], index) => (
         <Fragment key={to}>
-          {index === workspaceLinks.length && (
+          {index === dashboardLinks.length && (
+            <p className="mb-2 mt-6 border-t border-border pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Payments (legacy)
+            </p>
+          )}
+          {index === marketplaceStart && (
             <p className="mb-2 mt-6 border-t border-border pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Marketplace
             </p>
           )}
-          {index === workspaceLinks.length + marketplaceLinks.length && (
+          {index === marketplaceStart + marketplaceLinks.length && (
             <p className="mb-2 mt-6 border-t border-border pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Banking
             </p>
@@ -326,7 +343,11 @@ export function AppShell() {
             </PopoverPanel>
           </Page>
         </header>
-        <main id="main-content" tabIndex={-1} className="w-full py-6 md:py-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="route-content w-full py-6 md:py-8"
+        >
           <Page width={pageWidth}>
             <Outlet />
           </Page>

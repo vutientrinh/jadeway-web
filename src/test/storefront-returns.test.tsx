@@ -154,25 +154,91 @@ describe("W-21 return request", () => {
     ).toHaveLength(1);
   });
 
-  it("adds up to five photos, shows previews and removes one", async () => {
+  it("uploads up to five photos with the exact accept list, shows them and removes one", async () => {
     const order = await returnableOrder();
     const user = userEvent.setup();
     mount(`/me/returns/new?order=${order.id}`);
     await screen.findByRole("button", { name: "Send return request" }, LOAD);
-    const file = (name: string) => new File(["x"], name, { type: "image/png" });
+    const file = (name: string, type = "image/png") =>
+      new File(["x"], name, { type });
     const input = () =>
       document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(input()).toHaveAttribute(
+      "accept",
+      "image/jpeg,image/png,image/webp",
+    );
     await user.upload(input(), [file("a.png"), file("b.png"), file("c.png")]);
     await waitFor(() =>
       expect(screen.getAllByAltText(/^Photo \d$/)).toHaveLength(3),
+    );
+    await waitFor(() =>
+      expect(screen.queryAllByRole("progressbar")).toHaveLength(0),
     );
     await user.upload(input(), [file("d.png"), file("e.png"), file("f.png")]);
     await waitFor(() =>
       expect(screen.getAllByAltText(/^Photo \d$/)).toHaveLength(5),
     );
-    expect(screen.getByRole("alert")).toHaveTextContent(/up to 5|more/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/up to 5/);
     await user.click(screen.getByRole("button", { name: "Remove photo 1" }));
     expect(screen.getAllByAltText(/^Photo \d$/)).toHaveLength(4);
+  });
+
+  it("rejects a wrong type before any upload and sends photo references on submit", async () => {
+    const order = await returnableOrder();
+    const user = userEvent.setup({ applyAccept: false });
+    const router = mount(`/me/returns/new?order=${order.id}`);
+    const submit = await screen.findByRole(
+      "button",
+      { name: "Send return request" },
+      LOAD,
+    );
+    const input = () =>
+      document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await user.upload(
+      input(),
+      new File(["x"], "doc.gif", { type: "image/gif" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Photos must be JPG, PNG or WebP, up to 5 MB.",
+    );
+    expect(screen.queryAllByAltText(/^Photo \d$/)).toHaveLength(0);
+
+    await user.upload(
+      input(),
+      new File(["x"], "ok.png", { type: "image/png" }),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByAltText(/^Photo \d$/)).toHaveLength(1),
+    );
+    await user.click(screen.getAllByRole("checkbox")[0]);
+    await user.selectOptions(
+      screen.getByLabelText(/Reason/),
+      "Item arrived damaged",
+    );
+    await user.click(submit);
+    await waitFor(
+      () =>
+        expect(router.state.location.pathname).toMatch(
+          /^\/me\/returns\/[\w-]+$/,
+        ),
+      LOAD,
+    );
+    const created = (getDB().returns ?? []).find(
+      (r) => r.orderId === order.id,
+    )!;
+    expect(created.photos).toHaveLength(1);
+    expect(created.photos[0]).toMatchObject({
+      name: "ok.png",
+      contentType: "image/png",
+    });
+    const detail = await api<ReturnDetail>(`/me/returns/${created.id}`);
+    expect(detail.photos[0]).toMatchObject({
+      objectKey: expect.stringMatching(/^return-evidence\//),
+      name: "ok.png",
+      url: expect.stringContaining("/api/_mock/uploads/"),
+      expiresAt: expect.any(String),
+    });
+    expect(Date.parse(detail.photos[0].expiresAt)).toBeGreaterThan(Date.now());
   });
 
   it("explains why an order cannot be returned and links back", async () => {
