@@ -1,7 +1,7 @@
 # Jadeway: web frontend
 
 Everything runs on a **mock API** (MSW) by default, so you need no backend to try it.
-The mobile shopper app lives in [`apps/`](../apps/) of this repository.
+The mobile shopper app lives in [jadeway-app](https://github.com/vutientrinh/jadeway-app).
 
 ## Quick start
 
@@ -32,7 +32,7 @@ The OTP code in the mock is always `123456`; the app shows it as a "Dev code" hi
   (override with `OPENAPI_URL`). Endpoints that the backend does not publish yet are typed by hand
   and marked provisional.
 - The same mock handlers (`src/mocks/**`) also run as an HTTP server for the mobile app:
-  [`tools/mock-server`](../tools/mock-server/) serves them on `:4010`.
+  [`tools/mock-server`](tools/mock-server/) serves them on `:4010`.
 
 ## Stack
 

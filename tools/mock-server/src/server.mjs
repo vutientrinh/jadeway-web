@@ -30,11 +30,11 @@ globalThis.location = globalThis.window.location;
 if (!globalThis.crypto?.randomUUID) globalThis.crypto = webcrypto;
 
 const [{ handlers }, { resetDB }, { resetBanking }, { resetCommerceDB }, { resetAdminMarketplace }] = await Promise.all([
-  import('../../../frontend/src/mocks/handlers/index.ts'),
-  import('../../../frontend/src/mocks/db.ts'),
-  import('../../../frontend/src/mocks/banking.ts'),
-  import('../../../frontend/src/mocks/commerce/db.ts'),
-  import('../../../frontend/src/mocks/admin-marketplace/state.ts'),
+  import('../../../src/mocks/handlers/index.ts'),
+  import('../../../src/mocks/db.ts'),
+  import('../../../src/mocks/banking.ts'),
+  import('../../../src/mocks/commerce/db.ts'),
+  import('../../../src/mocks/admin-marketplace/state.ts'),
 ]);
 
 export async function resetMocks() {
