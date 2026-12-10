@@ -10,6 +10,8 @@ import {
   StatusBadge,
 } from "../../../components/shared";
 import { humanLabel } from "../../../lib/labels";
+import { useOptionalAuth } from "../../banking/AuthContext";
+import { InternalNotes } from "../../backoffice/InternalNotes";
 import { useAdminCustomer } from "../api";
 import { NotFound, OrderRowsTable, Section } from "../components";
 
@@ -17,6 +19,11 @@ import { NotFound, OrderRowsTable, Section } from "../components";
 export default function CustomerDetailPage() {
   const { id = "" } = useParams();
   const customer = useAdminCustomer(id);
+  const user = useOptionalAuth()?.user;
+  // Support reads the balance here; the wallet console (freeze, statement) is for admin and finance.
+  const canOpenWallet = !!user?.roles.some((r) =>
+    ["ADMIN", "FINANCE"].includes(r),
+  );
   if (customer.isError)
     return customer.error instanceof ApiError &&
       customer.error.status === 404 ? (
@@ -75,12 +82,14 @@ export default function CustomerDetailPage() {
               },
             ]}
           />
-          <Link
-            to={`/admin/wallets/${c.id}`}
-            className="mt-2 inline-block text-sm text-primary hover:underline"
-          >
-            Open wallet in banking
-          </Link>
+          {canOpenWallet && (
+            <Link
+              to={`/admin/wallets/${c.id}`}
+              className="mt-2 inline-block text-sm text-primary hover:underline"
+            >
+              Open wallet in banking
+            </Link>
+          )}
         </Section>
       </div>
       <div className="mt-8 space-y-8">
@@ -157,6 +166,7 @@ export default function CustomerDetailPage() {
         <Section title="Recent orders">
           <OrderRowsTable rows={c.recentOrders} showCustomer={false} />
         </Section>
+        <InternalNotes subjectType="CUSTOMER" subjectId={c.id} />
       </div>
     </>
   );

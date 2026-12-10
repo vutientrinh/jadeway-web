@@ -6,6 +6,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "../app/AppShell";
 import { AuthProvider } from "../features/banking/AuthContext";
 
+vi.mock("../features/banking/AuthContext", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../features/banking/AuthContext")
+  >()),
+  useAuth: () => ({
+    user: { id: "a1", fullName: "Admin", phone: "admin", roles: ["ADMIN"] },
+    loading: false,
+    signOut: vi.fn(() => Promise.resolve()),
+    signIn: vi.fn(),
+  }),
+}));
+
 function renderShell() {
   render(
     <QueryClientProvider client={new QueryClient()}>

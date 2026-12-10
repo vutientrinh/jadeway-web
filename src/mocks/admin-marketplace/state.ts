@@ -17,6 +17,19 @@ export interface AdminState {
   sellerStatusReason: Record<string, string>;
   productRejections: Record<string, string>;
   adminAudit: AdminAuditEntry[];
+  /** Internal staff notes on a customer / seller order (back office, TASK-033). */
+  notes: StaffNote[];
+  /** Staff notification read state: staff user id → notification id → read time. */
+  staffNotificationReadAt: Record<string, Record<string, string>>;
+}
+
+export interface StaffNote {
+  id: string;
+  subjectType: "CUSTOMER" | "ORDER";
+  subjectId: string;
+  text: string;
+  author: { name: string; role: "ADMIN" | "SUPPORT" };
+  createdAt: string;
 }
 
 const KEY = "payment-admin-marketplace-v1";
@@ -29,6 +42,8 @@ const empty = (): AdminState => ({
   sellerStatusReason: {},
   productRejections: {},
   adminAudit: [],
+  notes: [],
+  staffNotificationReadAt: {},
 });
 
 export function adminState(): AdminState {

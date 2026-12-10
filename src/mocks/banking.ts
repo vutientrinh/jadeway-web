@@ -87,6 +87,8 @@ type BankDB = {
     createdAt: string;
   }[];
   frozenWallets: Record<string, string>;
+  /** Money requests ("request money"), one row per request; views are built per signed-in user. */
+  requests: StoredMoneyRequest[];
   settings: BankingSettings;
   audit: AuditEntry[];
   callbacks: {
@@ -108,6 +110,17 @@ type BankDB = {
     createdAt: string;
   }[];
 };
+export type MoneyRequestStatus =
+  "PENDING" | "ACCEPTED" | "DECLINED" | "CANCELLED";
+export interface StoredMoneyRequest {
+  id: string;
+  requesterId: string;
+  payerId: string;
+  amount: string;
+  note: string;
+  status: MoneyRequestStatus;
+  createdAt: string;
+}
 const key = "payment-banking-mock-v3";
 let memory: BankDB | undefined;
 const id = () => crypto.randomUUID();
@@ -146,6 +159,7 @@ function init(): BankDB {
     makeUser("0900000004", "Lê Thanh", 0, ["SHOPPER"]),
     makeUser("admin", "Admin", 0, ["ADMIN"]),
     makeUser("finance", "Finance", 0, ["FINANCE"]),
+    makeUser("support", "Support", 0, ["SUPPORT"]),
     ...SELLER_USER_IDS.map((sellerId, index) => {
       const seller = makeUser(
         `091000000${index + 1}`,
@@ -195,6 +209,7 @@ function init(): BankDB {
       otpThreshold: "2000000",
       topUpTtlMinutes: 15,
     },
+    requests: [],
     audit: [],
     callbacks: [],
     failureConfig: { delayMs: 0, declineRate: 0, duplicateCallback: false },
@@ -228,11 +243,21 @@ function get(): BankDB {
               candidate.roles.includes("SELLER_OWNER") &&
               !db.users?.some((storedUser) => storedUser.id === candidate.id),
           ),
+          // Staff accounts added after a demo database was saved (e.g. `support`).
+          ...fresh.users.filter(
+            (candidate) =>
+              !candidate.roles.includes("SHOPPER") &&
+              !candidate.roles.includes("SELLER_OWNER") &&
+              !db.users?.some(
+                (storedUser) => storedUser.phone === candidate.phone,
+              ),
+          ),
         ],
         frozenWallets: db.frozenWallets ?? {},
         bankTransfers: db.bankTransfers ?? [],
         settings: { ...fresh.settings, ...db.settings },
         audit: db.audit ?? [],
+        requests: db.requests ?? [],
         bankAccounts: (db.bankAccounts ?? fresh.bankAccounts).map(
           (account, index) => ({
             ...account,
@@ -447,6 +472,17 @@ const finance = (request: Request) => {
     ? current
     : undefined;
 };
+/** Staff sign-in (401) plus one of `roles` (403): what the backend must enforce. */
+function staffAccess(request: Request, roles: string[]) {
+  const current = staff(request);
+  if (!current) return problem(401, "Staff sign-in required.");
+  return current.roles.some((role) => roles.includes(role))
+    ? undefined
+    : problem(403, "Your role cannot open this.");
+}
+/** Ledger reads: ADMIN and FINANCE. */
+const ledgerAccess = (request: Request) =>
+  staffAccess(request, ["ADMIN", "FINANCE"]);
 function audit(
   db: BankDB,
   actor: StoredUser,
@@ -522,6 +558,45 @@ function amount(value: string) {
     new Big(value).gt(0) &&
     new Big(value).lte("9999999999999999999")
   );
+}
+export interface MoneyRequestView {
+  id: string;
+  direction: "INCOMING" | "OUTGOING";
+  status: MoneyRequestStatus;
+  amount: string;
+  note: string;
+  counterparty: {
+    userId: string;
+    maskedName: string;
+    maskedPhone: string;
+    phone?: string;
+  };
+  createdAt: string;
+}
+/** One request as the signed-in user sees it. The full phone is only given to the payer, to prefill Send. */
+function requestView(
+  db: BankDB,
+  r: StoredMoneyRequest,
+  viewer: StoredUser,
+): MoneyRequestView {
+  const incoming = r.payerId === viewer.id;
+  const other = db.users.find(
+    (x) => x.id === (incoming ? r.requesterId : r.payerId),
+  );
+  return {
+    id: r.id,
+    direction: incoming ? "INCOMING" : "OUTGOING",
+    status: r.status,
+    amount: r.amount,
+    note: r.note,
+    counterparty: {
+      ...(other
+        ? mask(other)
+        : { userId: "", maskedName: "Unknown", maskedPhone: "" }),
+      ...(incoming && other ? { phone: other.phone } : {}),
+    },
+    createdAt: r.createdAt,
+  };
 }
 function once(
   db: BankDB,
@@ -1027,23 +1102,27 @@ export const bankingHandlers = [
     return HttpResponse.json(rows);
   }),
   http.get(`${API}/admin/ledger/accounts`, ({ request }) => {
-    if (!staff(request)) return problem(401, "Staff sign-in required.");
+    const denied = ledgerAccess(request);
+    if (denied) return denied;
     return HttpResponse.json(accountBalances(get()));
   }),
   http.get(`${API}/admin/ledger/journals`, ({ request }) => {
-    if (!staff(request)) return problem(401, "Staff sign-in required.");
+    const denied = ledgerAccess(request);
+    if (denied) return denied;
     const journals = matchingJournals(get(), new URL(request.url).searchParams);
     return HttpResponse.json(journals);
   }),
   http.get(`${API}/admin/ledger/journals/:id`, ({ request, params }) => {
-    if (!staff(request)) return problem(401, "Staff sign-in required.");
+    const denied = ledgerAccess(request);
+    if (denied) return denied;
     const journal = get().journals.find((entry) => entry.id === params.id);
     return journal
       ? HttpResponse.json(journal)
       : problem(404, "Journal not found.");
   }),
   http.get(`${API}/admin/ledger/trial-balance`, ({ request }) => {
-    if (!staff(request)) return problem(401, "Staff sign-in required.");
+    const denied = ledgerAccess(request);
+    if (denied) return denied;
     const lines = get().journals.flatMap((journal) => journal.lines);
     const debits = lines.reduce(
       (sum, line) => sum.plus(line.debit),
@@ -1060,7 +1139,8 @@ export const bankingHandlers = [
     });
   }),
   http.get(`${API}/admin/audit-logs`, ({ request }) => {
-    if (!staff(request)) return problem(401, "Staff sign-in required.");
+    const denied = staffAccess(request, ["ADMIN"]);
+    if (denied) return denied;
     const params = new URL(request.url).searchParams;
     return HttpResponse.json(
       get().audit.filter(
@@ -1705,6 +1785,100 @@ export const bankingHandlers = [
       return { id: tx.id, status: "COMPLETED" };
     });
   }),
+  // ---- request money (docs/product/api/wallet-requests.md) ----
+  http.get(`${API}/wallets/me/requests`, ({ request }) => {
+    const db = get(),
+      u = shopper(request);
+    if (!u) return problem(401, "Sign in required.");
+    const direction = new URL(request.url).searchParams.get("direction");
+    if (direction && !["INCOMING", "OUTGOING"].includes(direction))
+      return problem(400, "direction must be INCOMING or OUTGOING.");
+    return HttpResponse.json(
+      db.requests
+        .filter((r) => r.requesterId === u.id || r.payerId === u.id)
+        .map((r) => requestView(db, r, u))
+        .filter((r) => !direction || r.direction === direction)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    );
+  }),
+  http.post(`${API}/wallets/me/requests`, async ({ request }) => {
+    const db = get(),
+      u = shopper(request);
+    if (!u) return problem(401, "Sign in required.");
+    const token = request.headers.get("Idempotency-Key");
+    if (!token) return problem(400, "Idempotency-Key is required");
+    const b = (await request.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >,
+      scope = `${u.id}:/wallets/me/requests:${token}`,
+      fingerprint = JSON.stringify(b),
+      previous = db.keys[scope];
+    if (previous)
+      return previous.body === fingerprint
+        ? HttpResponse.json(previous.result as MoneyRequestView, {
+            status: 201,
+          })
+        : problem(
+            409,
+            "This request key was already used with different details.",
+          );
+    const amount = String(b.amount ?? "");
+    if (!/^[1-9]\d{0,14}$/.test(amount))
+      return problem(400, "Enter a whole amount greater than zero.");
+    const note = String(b.note ?? "").trim();
+    if (note.length > 140)
+      return problem(400, "Keep the note to 140 characters.");
+    const payer = db.users.find(
+      (x) => x.id === b.fromUserId && x.roles.includes("SHOPPER"),
+    );
+    if (!payer) return problem(404, "We could not find that person.");
+    if (payer.id === u.id) return problem(422, "You cannot ask yourself.");
+    const row: StoredMoneyRequest = {
+      id: id(),
+      requesterId: u.id,
+      payerId: payer.id,
+      amount,
+      note,
+      status: "PENDING",
+      createdAt: now(),
+    };
+    db.requests.push(row);
+    const view = requestView(db, row, u);
+    db.keys[scope] = { body: fingerprint, result: view };
+    save();
+    return HttpResponse.json(view, { status: 201 });
+  }),
+  ...(["accept", "decline", "cancel"] as const).map((action) =>
+    http.post(
+      `${API}/wallets/me/requests/:id/${action}`,
+      ({ request, params }) => {
+        const db = get(),
+          u = shopper(request);
+        if (!u) return problem(401, "Sign in required.");
+        // accept / decline: payer only; cancel: requester only. Other people get 404.
+        const row = db.requests.find(
+          (r) =>
+            r.id === params.id &&
+            (action === "cancel" ? r.requesterId : r.payerId) === u.id,
+        );
+        if (!row) return problem(404, "Request not found.");
+        if (row.status !== "PENDING")
+          return problem(
+            409,
+            `This request is already ${row.status.toLowerCase()}.`,
+          );
+        row.status =
+          action === "accept"
+            ? "ACCEPTED"
+            : action === "decline"
+              ? "DECLINED"
+              : "CANCELLED";
+        save();
+        return HttpResponse.json(requestView(db, row, u));
+      },
+    ),
+  ),
   http.get(`${API}/wallets/me/qr`, ({ request }) => {
     const u = shopper(request);
     if (!u) return problem(401, "Sign in required.");

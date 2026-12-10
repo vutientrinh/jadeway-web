@@ -16,6 +16,7 @@ import {
 import { useCancelMarketplaceOrder, useMarketplaceOrder } from "../api";
 import { NotFound, ReasonDialog, Section } from "../components";
 import type { SagaEvent, SagaService } from "../types";
+import { InternalNotes } from "../../backoffice/InternalNotes";
 
 const SERVICES: { id: SagaService; label: string; Icon: typeof Store }[] = [
   { id: "commerce", label: "Commerce", Icon: Store },
@@ -291,6 +292,7 @@ export default function OrderDetailPage() {
             {o.shippingAddress.address}
           </p>
         </Section>
+        <InternalNotes subjectType="ORDER" subjectId={o.id} />
       </div>
       <ReasonDialog
         open={cancelling}

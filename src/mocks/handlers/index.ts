@@ -1,6 +1,7 @@
 import { bankingHandlers } from "../banking";
 import { commerceHandlers } from "../commerce";
 import { adminMarketplaceHandlers } from "../admin-marketplace";
+import { backofficeHandlers } from "../backoffice";
 import { delay, http, HttpResponse } from "msw";
 import Big from "big.js";
 import { getDB, saveDB, simulateErrors } from "../db";
@@ -199,6 +200,7 @@ export const handlers = [
   ...bankingHandlers,
   ...commerceHandlers,
   ...adminMarketplaceHandlers,
+  ...backofficeHandlers,
   http.get(`${API}/payments/summary`, async ({ request }) => {
     const e = await before();
     if (e) return e;

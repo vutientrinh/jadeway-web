@@ -1,12 +1,6 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  LayoutDashboard,
-  Users,
-  Package,
-  ShoppingCart,
-  CreditCard,
-  Activity,
   Menu,
   PanelLeftClose,
   Search,
@@ -14,20 +8,17 @@ import {
   LogOut,
   UserRound,
   SunMoon,
-  WalletCards,
-  ArrowLeftRight,
-  BookOpenCheck,
-  ScrollText,
   Plus,
   CornerDownLeft,
 } from "lucide-react";
-import { api } from "../api/client";
 import { Command } from "cmdk";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { applyTheme, getTheme, type Theme } from "./theme";
 import { useAuth } from "../features/banking/AuthContext";
 import { useAreaTitle } from "./titles";
-import { adminMarketplaceNav } from "../features/admin-marketplace/routes";
+import { ROLE_META, canOpen, navFor, primaryRole } from "./backOfficeRoles";
+import { Forbidden } from "./Forbidden";
+import { searchRecords } from "./paletteSearch";
 import { Page } from "../components/layout/Page";
 import { ThemeSwitch } from "../components/layout/ThemeSwitch";
 import { Button, IconButton } from "../components/ui/button";
@@ -58,42 +49,16 @@ const breadcrumbLabels: Record<string, string> = {
   moderation: "Moderation",
   "marketplace-orders": "Marketplace orders",
 };
-const dashboardLinks = [["/admin", "Dashboard", LayoutDashboard]] as const;
-/** The first-phase payment console (decision G14 keeps it), grouped apart from the marketplace. */
-const workspaceLinks = [
-  ["/admin/customers", "Customers", Users],
-  ["/admin/products", "Products", Package],
-  ["/admin/orders", "Orders", ShoppingCart],
-  ["/admin/payments", "Payments", CreditCard],
-  ["/admin/events", "Event monitor", Activity],
-] as const;
-const bankingLinks = [
-  ["/admin/wallets", "Wallets", WalletCards],
-  ["/admin/transfers", "Top-ups & transfers", ArrowLeftRight],
-  ["/admin/ledger", "Ledger explorer", BookOpenCheck],
-  ["/admin/audit", "Audit log", ScrollText],
-  ["/admin/settings", "Limits & settings", Settings],
-] as const;
-const marketplaceLinks = adminMarketplaceNav.map(
-  ({ to, label, icon }) => [to, label, icon] as const,
-);
-const links = [
-  ...dashboardLinks,
-  ...workspaceLinks,
-  ...marketplaceLinks,
-  ...bankingLinks,
-];
-const marketplaceStart = dashboardLinks.length + workspaceLinks.length;
 /** Command K on Apple keyboards, "Ctrl K" everywhere else; the key handler accepts both. */
 function searchShortcutLabel() {
   return /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? "\u2318K" : "Ctrl K";
 }
 export function AppShell() {
   const auth = useAuth();
-  useAreaTitle(
-    "Admin",
-    links.map(([to, label]) => ({ to, label })),
-  );
+  const roles = auth.user?.roles;
+  const role = primaryRole(roles);
+  const links = useMemo(() => navFor(roles), [roles]);
+
   const [collapsed, setCollapsed] = useState(false),
     [drawer, setDrawer] = useState(false),
     [search, setSearch] = useState(false),
@@ -103,6 +68,9 @@ export function AppShell() {
     [user, setUser] = useState(() => auth.user?.fullName || "Staff");
   const navigate = useNavigate(),
     location = useLocation();
+  const allowed = canOpen(roles, location.pathname);
+  // A 403 page keeps its own title instead of the area title.
+  useAreaTitle(allowed ? "Admin" : "No access · Admin", allowed ? links : []);
   useEffect(() => {
     const refresh = () => setUser(auth.user?.fullName || "Staff");
     window.addEventListener("payment-user-change", refresh);
@@ -127,39 +95,14 @@ export function AppShell() {
     if (!search || !q.trim()) return;
     let active = true;
     const timer = setTimeout(async () => {
-      try {
-        const [c, o, p] = await Promise.all([
-          api.GET("/customers", { params: { query: { q, size: 5 } } }),
-          api.GET("/orders", { params: { query: { q, size: 5 } } }),
-          api.GET("/payments", { params: { query: { size: 100 } } }),
-        ]);
-        if (active)
-          setResults([
-            ...(c.data?.content ?? []).map((x) => ({
-              label: `Customer: ${x.firstName} ${x.lastName}`,
-              to: `/admin/customers/${x.id}`,
-            })),
-            ...(o.data?.content ?? []).map((x) => ({
-              label: `Order: ${x.orderCode}`,
-              to: `/admin/orders/${x.id}`,
-            })),
-            ...(p.data?.content ?? [])
-              .filter((x) => x.id.toLowerCase().includes(q.toLowerCase()))
-              .slice(0, 5)
-              .map((x) => ({
-                label: `Payment: ${x.id}`,
-                to: `/admin/payments/${x.id}`,
-              })),
-          ]);
-      } catch {
-        if (active) setResults([]);
-      }
+      const found = await searchRecords(roles, q);
+      if (active) setResults(found);
     }, 300);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [q, search]);
+  }, [q, search, roles]);
   const go = (to: string) => {
     setSearch(false);
     setDrawer(false);
@@ -168,21 +111,11 @@ export function AppShell() {
   };
   const nav = (
     <nav aria-label="Main navigation" className="space-y-1">
-      {links.map(([to, label, Icon], index) => (
+      {links.map(({ to, label, icon: Icon, group }, index) => (
         <Fragment key={to}>
-          {index === dashboardLinks.length && (
+          {group && group !== links[index - 1]?.group && (
             <p className="mb-2 mt-6 border-t border-border pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Payments (legacy)
-            </p>
-          )}
-          {index === marketplaceStart && (
-            <p className="mb-2 mt-6 border-t border-border pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Marketplace
-            </p>
-          )}
-          {index === marketplaceStart + marketplaceLinks.length && (
-            <p className="mb-2 mt-6 border-t border-border pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Banking
+              {group}
             </p>
           )}
           <NavLink
@@ -284,6 +217,19 @@ export function AppShell() {
                     )
                     .join(" / ")}
             </div>
+            {role && (
+              <span
+                data-testid="role-chip"
+                title={ROLE_META[role].description}
+                className={cn(
+                  "inline-flex h-7 items-center rounded-full border px-3 text-xs font-semibold",
+                  ROLE_META[role].chip,
+                )}
+              >
+                {ROLE_META[role].label}
+                <span className="sr-only"> role</span>
+              </span>
+            )}
             <Button
               variant="secondary"
               onClick={() => setSearch(true)}
@@ -348,8 +294,8 @@ export function AppShell() {
           tabIndex={-1}
           className="route-content w-full py-6 md:py-8"
         >
-          <Page width={pageWidth}>
-            <Outlet />
+          <Page width={allowed ? pageWidth : "narrow"}>
+            {allowed ? <Outlet /> : <Forbidden role={role} />}
           </Page>
         </main>
       </div>
@@ -372,10 +318,10 @@ export function AppShell() {
               <Command.Group heading="Pages" className="text-muted-foreground">
                 {links
                   .filter(
-                    ([, label]) =>
+                    ({ label }) =>
                       !q || label.toLowerCase().includes(q.toLowerCase()),
                   )
-                  .map(([to, label, Icon]) => (
+                  .map(({ to, label, icon: Icon }) => (
                     <Command.Item
                       key={to}
                       value={label}
@@ -415,7 +361,8 @@ export function AppShell() {
                 ]
                   .filter(
                     (x) =>
-                      !q || x.label.toLowerCase().includes(q.toLowerCase()),
+                      canOpen(roles, x.to) &&
+                      (!q || x.label.toLowerCase().includes(q.toLowerCase())),
                   )
                   .map((x) => (
                     <Command.Item

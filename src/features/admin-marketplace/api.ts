@@ -34,8 +34,9 @@ const post = (body?: unknown, method = "POST"): RequestInit => ({
   ...(body === undefined ? {} : { body: JSON.stringify(body) }),
 });
 
-export const useAdminCustomers = (params: Params) =>
+export const useAdminCustomers = (params: Params, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: adminKeys.list("customers", params),
     queryFn: () =>
       request<PageResponse<AdminCustomerRow>>(
@@ -79,8 +80,9 @@ export const useModerationQueue = (params: Params) =>
       ),
   });
 
-export const useMarketplaceOrders = (params: Params) =>
+export const useMarketplaceOrders = (params: Params, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: adminKeys.list("orders", params),
     queryFn: () =>
       request<PageResponse<AdminSellerOrderRow>>(
