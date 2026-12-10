@@ -12,7 +12,8 @@ import { Switch } from "../../components/ui/switch";
 import { useSaveSellerSettings, useSellerSettings } from "../commerce/api";
 import type { SellerSettings } from "../commerce/types";
 import { ErrorText } from "./common";
-import { MAX_IMAGE_BYTES, readImage } from "./image-utils";
+import { Meter } from "../../components/ui/meter";
+import { UPLOAD_LIMITS, acceptFor, uploadFile } from "../../lib/uploads";
 import { useUnsavedGuard } from "./useUnsavedGuard";
 
 const DESCRIPTION_MAX = 1000;
@@ -28,30 +29,32 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Logo / banner upload with preview; the value is a URL or data URL string. */
+/** Logo / banner upload with preview and progress (docs/product/api/uploads.md). */
 function ImageField({
   label,
+  purpose,
   value,
   onChange,
 }: {
   label: string;
+  purpose: "SHOP_LOGO" | "SHOP_BANNER";
   value?: string;
-  onChange: (value: string) => void;
+  /** `uploadId` is set for a fresh pick; `url` is then only a local preview. */
+  onChange: (change: { url: string; uploadId?: string }) => void;
 }) {
   const [error, setError] = useState("");
+  const [progress, setProgress] = useState<number | null>(null);
   const name = label.toLowerCase();
   const pick = async (file: File) => {
     setError("");
-    if (!file.type.startsWith("image/"))
-      return setError("Choose an image file.");
-    if (file.size > MAX_IMAGE_BYTES)
-      return setError("The image must be 1 MB or smaller.");
+    setProgress(0);
     try {
-      onChange(await readImage(file));
+      const result = await uploadFile(purpose, file, setProgress);
+      onChange({ url: result.previewUrl, uploadId: result.uploadId });
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not read the image.",
-      );
+      setError(err instanceof Error ? err.message : "Upload failed.");
+    } finally {
+      setProgress(null);
     }
   };
   return (
@@ -78,7 +81,9 @@ function ImageField({
             {value ? `Replace ${name}` : `Upload ${name}`}
             <input
               type="file"
-              accept="image/*"
+              accept={acceptFor(purpose)}
+              disabled={progress !== null}
+              aria-label={`${value ? "Replace" : "Upload"} ${name} file`}
               className="sr-only"
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -93,13 +98,22 @@ function ImageField({
             variant="ghost"
             className="min-h-11"
             aria-label={`Remove ${name}`}
-            onClick={() => onChange("")}
+            onClick={() => onChange({ url: "" })}
           >
             Remove
           </Button>
         )}
+        {progress !== null && (
+          <Meter
+            className="max-w-40"
+            label={`Uploading ${name}`}
+            value={progress * 100}
+          />
+        )}
       </div>
-      <p className="text-xs text-muted-foreground">Up to 1 MB.</p>
+      <p className="text-xs text-muted-foreground">
+        {UPLOAD_LIMITS[purpose].message}
+      </p>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -132,8 +146,17 @@ function SettingsForm({ initial }: { initial: SellerSettings }) {
   );
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    save.mutate(value, {
-      onSuccess: () => setSaved(JSON.stringify(value)),
+    // A fresh upload goes by reference; its local preview URL is not part of the write.
+    const payload: SellerSettings = {
+      ...value,
+      ...(value.logo ? { logoUrl: undefined } : {}),
+      ...(value.banner ? { bannerUrl: undefined } : {}),
+    };
+    save.mutate(payload, {
+      onSuccess: (result) => {
+        setValue(result);
+        setSaved(JSON.stringify(result));
+      },
     });
   };
   return (
@@ -165,13 +188,27 @@ function SettingsForm({ initial }: { initial: SellerSettings }) {
       <Section title="Branding">
         <ImageField
           label="Logo"
+          purpose="SHOP_LOGO"
           value={value.logoUrl}
-          onChange={(v) => update("logoUrl", v)}
+          onChange={({ url, uploadId }) =>
+            setValue((prev) => ({
+              ...prev,
+              logoUrl: url,
+              logo: uploadId ? { uploadId } : undefined,
+            }))
+          }
         />
         <ImageField
           label="Banner"
+          purpose="SHOP_BANNER"
           value={value.bannerUrl}
-          onChange={(v) => update("bannerUrl", v)}
+          onChange={({ url, uploadId }) =>
+            setValue((prev) => ({
+              ...prev,
+              bannerUrl: url,
+              banner: uploadId ? { uploadId } : undefined,
+            }))
+          }
         />
       </Section>
       <Section title="Notifications">

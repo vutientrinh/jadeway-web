@@ -74,10 +74,13 @@ function json(method: string, value?: unknown, key?: string): RequestInit {
 }
 function useCommerceMutation<TInput, TOutput>(
   execute: (input: TInput) => Promise<TOutput>,
+  /** `quiet`: the caller shows its own success message instead of the global one. */
+  options: { quiet?: boolean } = {},
 ) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: execute,
+    meta: options.quiet ? { suppressSuccessToast: true } : undefined,
     onSuccess: () => client.invalidateQueries({ queryKey: commerceKeys.all }),
   });
 }
@@ -364,11 +367,13 @@ export const useSellerProduct = (id: string) =>
     enabled: !!id,
   });
 export const useSaveSellerProduct = () =>
-  useCommerceMutation(({ id, data }: { id?: string; data: ProductWrite }) =>
-    request<ProductDetail>(
-      id ? `/seller/products/${id}` : "/seller/products",
-      json(id ? "PUT" : "POST", data),
-    ),
+  useCommerceMutation(
+    ({ id, data }: { id?: string; data: ProductWrite }) =>
+      request<ProductDetail>(
+        id ? `/seller/products/${id}` : "/seller/products",
+        json(id ? "PUT" : "POST", data),
+      ),
+    { quiet: true },
   );
 export const useDuplicateSellerProduct = () =>
   useCommerceMutation(async (id: string) => {
@@ -377,7 +382,7 @@ export const useDuplicateSellerProduct = () =>
       name: `${original.name} (copy)`,
       categorySlug: original.category.slug,
       description: original.description,
-      images: original.images,
+      images: original.images.map((url) => ({ url })),
       attributes: original.attributes,
       options: original.options,
       variants: original.variants.map((variant) => ({
@@ -388,10 +393,11 @@ export const useDuplicateSellerProduct = () =>
     };
     return request<ProductDetail>("/seller/products", json("POST", data));
   });
-export const useSellerProductAction = () =>
+export const useSellerProductAction = (options: { quiet?: boolean } = {}) =>
   useCommerceMutation(
     ({ id, action }: { id: string; action: "submit" | "hide" | "unhide" }) =>
       request<ProductDetail>(`/seller/products/${id}/${action}`, json("POST")),
+    options,
   );
 export const useInventory = (params: Params = {}) =>
   useQuery({
@@ -532,6 +538,14 @@ export const useSellerReturnAction = () =>
 export const useExpireReturnDeadline = () =>
   useCommerceMutation((id: string) =>
     request<ReturnDetail>(`/dev/returns/${id}/expire-deadline`, json("POST")),
+  );
+/** Dev: runs the daily "complete due orders" job; `force` skips the return window. */
+export const useCompleteDueOrders = () =>
+  useCommerceMutation((force: boolean) =>
+    request<{ completed: number; orderIds: string[] }>(
+      `/dev/orders/complete-due${force ? "?force=true" : ""}`,
+      json("POST"),
+    ),
   );
 export const useAdminReturns = (params: Params = {}) =>
   useQuery({

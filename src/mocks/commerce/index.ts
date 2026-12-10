@@ -15,6 +15,7 @@ import type {
   ShopperNotification,
   ShopperOrderTab,
 } from "../../features/commerce/types";
+import { UPLOAD_LIMITS } from "../../lib/uploads";
 import { slugify } from "./catalog-content";
 import { getDB, saveDB } from "./db";
 import { identity, bankingData } from "./auth";
@@ -22,6 +23,20 @@ import { SELLER_USER_IDS } from "./seed";
 import { paymentPort } from "./paymentPort";
 import { campaigns } from "./campaigns";
 import {
+  checkAttach,
+  isUploadRef,
+  markAttached,
+  mockFileUrl,
+  resolveProductImages,
+  resolveProductVideo,
+  storedFile,
+  onboardingView,
+  uploadHandlers,
+} from "./uploads";
+import {
+  OPEN_STATUSES,
+  RETURN_WINDOW_DAYS,
+  deliveredAt,
   isReturnable,
   returnGuards,
   returnHandlers,
@@ -104,13 +119,28 @@ function shopperView<T extends StoredOrder>(order: T): T {
   const latest = returns.sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   )[0];
+  const open = order.actions.filter(
+    (a) =>
+      a !== "RETURN" &&
+      !(a === "CONFIRM_RECEIVED" && order.receivedConfirmedAt),
+  );
   const withReturn: OrderAction[] =
     order.status === "DELIVERED" && isReturnable(order)
-      ? [...order.actions.filter((a) => a !== "RETURN"), "RETURN"]
-      : order.actions.filter((a) => a !== "RETURN");
+      ? [...open, "RETURN"]
+      : open;
+  const delivered =
+    order.status === "DELIVERED" ? deliveredAt(order) : undefined;
   return {
     ...order,
     actions: withReturn,
+    ...(order.status === "DELIVERED" && order.receivedConfirmedAt
+      ? {
+          completesAt: new Date(
+            (delivered ?? Date.parse(order.receivedConfirmedAt)) +
+              RETURN_WINDOW_DAYS * 86400000,
+          ).toISOString(),
+        }
+      : {}),
     ...(latest ? { returnId: latest.id } : {}),
   };
 }
@@ -154,6 +184,19 @@ function settle(
   }
   saveDB();
   return true;
+}
+/**
+ * Listing review mode. `localStorage["payment-mock-review"]` ("manual" | "auto") wins, then
+ * `VITE_MOCK_REVIEW`; the default is auto (tests and quick demos). `.env.development` sets manual.
+ */
+function manualReview() {
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem("payment-mock-review");
+  } catch {
+    /* no storage */
+  }
+  return (stored ?? import.meta.env.VITE_MOCK_REVIEW) === "manual";
 }
 function expire() {
   let changed = false;
@@ -424,6 +467,7 @@ function notificationsFor(request: Request): ShopperNotification[] {
   );
 }
 export const commerceHandlers = [
+  ...uploadHandlers,
   http.get(path("/campaigns"), () => HttpResponse.json(campaigns)),
   http.all(path("/cart"), guard("shopper")),
   http.all(path("/cart/*"), guard("shopper")),
@@ -1126,14 +1170,18 @@ export const commerceHandlers = [
     } else if (
       params.action === "confirm-received" &&
       order.status === "DELIVERED"
-    )
-      transition(order, "COMPLETED");
-    else return bad(409, "Action is not valid for this order");
+    ) {
+      // G12: only record the confirmation. COMPLETED comes from the daily job (complete-due).
+      if (order.receivedConfirmedAt)
+        return bad(409, "Already confirmed as received");
+      order.receivedConfirmedAt = now();
+      order.actions = order.actions.filter((a) => a !== "CONFIRM_RECEIVED");
+    } else return bad(409, "Action is not valid for this order");
     saveDB();
-    return HttpResponse.json(order);
+    return HttpResponse.json(shopperView(order));
   }),
   http.get(path("/seller/onboarding"), ({ request }) =>
-    HttpResponse.json(getDB().onboarding[sellerId(request)!]),
+    HttpResponse.json(onboardingView(getDB().onboarding[sellerId(request)!])),
   ),
   http.put(path("/seller/onboarding/:step"), async ({ params, request }) => {
     const step = params.step as OnboardingStep;
@@ -1158,13 +1206,7 @@ export const commerceHandlers = [
         "contactPhone",
         "contactEmail",
       ],
-      owner: [
-        "fullName",
-        "dateOfBirth",
-        "idNumber",
-        "idFrontImage",
-        "idBackImage",
-      ],
+      owner: ["fullName", "dateOfBirth", "idNumber"],
       documents: ["businessType"],
       bank: ["bankName", "accountNumber", "accountHolder"],
       terms: ["acceptedCommissionPlan", "acceptedAt"],
@@ -1175,7 +1217,9 @@ export const commerceHandlers = [
           typeof input[field] !== "string" || !String(input[field]).trim(),
       ) ||
       (step === "documents" &&
-        (!Array.isArray(input.documentNames) ||
+        (!(
+          Array.isArray(input.documents) || Array.isArray(input.documentNames)
+        ) ||
           !["INDIVIDUAL", "HOUSEHOLD", "COMPANY"].includes(
             String(input.businessType),
           ))) ||
@@ -1188,19 +1232,113 @@ export const commerceHandlers = [
         normalized(onboarding.steps.owner?.fullName ?? "")
     )
       return bad(422, "Account holder must match owner name");
+    const consumed: string[] = [];
     if (step === "owner") {
-      input.idFrontImage = String(input.idFrontImage ?? "").startsWith("data:")
-        ? "uploaded-front"
-        : input.idFrontImage;
-      input.idBackImage = String(input.idBackImage ?? "").startsWith("data:")
-        ? "uploaded-back"
-        : input.idBackImage;
+      // `{uploadId}` (uploads.md §4); a plain string is the legacy inline value.
+      for (const [field, legacy] of [
+        ["idFrontImage", "uploaded-front"],
+        ["idBackImage", "uploaded-back"],
+      ] as const) {
+        const value = input[field];
+        if (isUploadRef(value)) {
+          const checked = checkAttach(
+            request,
+            [value.uploadId],
+            ["SELLER_ID_IMAGE"],
+          );
+          if (!checked.ok) return bad(checked.status, checked.detail);
+          input[field] = storedFile(checked.records[0]);
+          consumed.push(value.uploadId);
+        } else if (typeof value === "string" && value.trim()) {
+          // A re-save without a new file sends the shown file name: keep the stored file.
+          const existing = (
+            onboarding.steps.owner as unknown as Record<string, unknown>
+          )?.[field] as { name?: string; objectKey?: string } | undefined;
+          input[field] =
+            existing?.objectKey && existing.name === value
+              ? existing
+              : value.startsWith("data:")
+                ? legacy
+                : value;
+        } else return bad(422, "Complete all required fields");
+      }
     }
+    let keptDocuments = false;
+    if (
+      step === "documents" &&
+      !Array.isArray(input.documents) &&
+      Array.isArray(input.documentNames)
+    ) {
+      // Same names as the stored files: keep them (a re-save without new files).
+      const stored = onboarding.steps.documents?.documents as
+        { name?: string; objectKey?: string }[] | undefined;
+      const names = input.documentNames as string[];
+      if (
+        stored?.length &&
+        stored.every((d) => d.objectKey) &&
+        stored.length === names.length &&
+        stored.every((d, i) => d.name === names[i])
+      ) {
+        input.documents = stored;
+        delete input.documentNames;
+        keptDocuments = true;
+      }
+    }
+    if (
+      step === "documents" &&
+      !keptDocuments &&
+      Array.isArray(input.documents)
+    ) {
+      const refs = input.documents as { uploadId?: string; name?: string }[];
+      if (
+        refs.length > UPLOAD_LIMITS.SELLER_DOCUMENT.maxCount ||
+        refs.some((r) => !isUploadRef(r))
+      )
+        return bad(422, "This file cannot be used here.");
+      const checked = checkAttach(
+        request,
+        refs.map((r) => r.uploadId!),
+        ["SELLER_DOCUMENT"],
+      );
+      if (!checked.ok) return bad(checked.status, checked.detail);
+      input.documents = checked.records.map((record, i) =>
+        storedFile(record, refs[i].name?.trim() || record.fileName),
+      );
+      consumed.push(...refs.map((r) => r.uploadId!));
+    }
+    markAttached(consumed);
     Object.assign(onboarding.steps, { [step]: input });
     onboarding.currentStep =
       steps[Math.min(steps.indexOf(step) + 1, steps.length - 1)];
     saveDB();
-    return HttpResponse.json(onboarding);
+    return HttpResponse.json(onboardingView(onboarding));
+  }),
+  // Dev: runs the daily job. Orders DELIVERED past the return window and without an open return
+  // become COMPLETED. `?force=true` skips the window (a demo cannot wait seven days).
+  http.post(path("/dev/orders/complete-due"), ({ request }) => {
+    if (!identity(request)) return bad(401, "Authentication required");
+    const force = new URL(request.url).searchParams.get("force") === "true";
+    const openReturns = new Set(
+      (getDB().returns ?? [])
+        .filter((r) => OPEN_STATUSES.includes(r.status))
+        .map((r) => r.orderId),
+    );
+    const completed: string[] = [];
+    for (const order of getDB().orders as StoredOrder[]) {
+      if (order.status !== "DELIVERED" || openReturns.has(order.id)) continue;
+      const delivered = deliveredAt(order);
+      const due =
+        delivered !== undefined &&
+        Date.now() >= delivered + RETURN_WINDOW_DAYS * 86400000;
+      if (!force && !due) continue;
+      transition(order, "COMPLETED", "Return window ended");
+      completed.push(order.id);
+    }
+    if (completed.length) saveDB();
+    return HttpResponse.json({
+      completed: completed.length,
+      orderIds: completed,
+    });
   }),
   http.post(path("/seller/onboarding/submit"), ({ request }) => {
     const application = getDB().onboarding[sellerId(request)!];
@@ -1300,6 +1438,14 @@ export const commerceHandlers = [
     const category = db.categories.find((c) => c.slug === input.categorySlug);
     if (!category || !validProduct(input))
       return bad(422, "Name, category and variants are required");
+    const images = resolveProductImages(request, input.images);
+    if (!images.ok) return bad(images.status, images.detail);
+    const video = resolveProductVideo(
+      request,
+      input.video,
+      images.urls[0] ?? "",
+    );
+    if (!video.ok) return bad(video.status, video.detail);
     const variants = input.variants.map((v) => ({ ...v, id: v.id ?? id() }));
     const product: ProductDetail = {
       id: id(),
@@ -1308,7 +1454,7 @@ export const commerceHandlers = [
         input.name,
       ),
       name: input.name,
-      imageUrl: input.images[0] ?? "",
+      imageUrl: images.urls[0] ?? "",
       price: variants[0].price,
       rating: "0",
       ratingCount: 0,
@@ -1317,7 +1463,8 @@ export const commerceHandlers = [
       seller: db.sellers.find((s) => s.id === sellerId(request))!,
       inStock: variants.some((v) => v.stock > 0),
       description: input.description,
-      images: input.images,
+      images: images.urls,
+      ...(video.video ? { video: video.video } : {}),
       attributes: input.attributes,
       options: input.options,
       variants,
@@ -1328,6 +1475,7 @@ export const commerceHandlers = [
       status: "DRAFT",
     };
     db.products.push(product);
+    markAttached([...images.consumed, ...video.consumed]);
     saveDB();
     return HttpResponse.json(product, { status: 201 });
   }),
@@ -1349,12 +1497,24 @@ export const commerceHandlers = [
     );
     if (!category || !validProduct(input))
       return bad(422, "Name, category and variants are required");
+    const images = resolveProductImages(request, input.images);
+    if (!images.ok) return bad(images.status, images.detail);
+    const video = resolveProductVideo(
+      request,
+      input.video,
+      images.urls[0] ?? "",
+    );
+    if (!video.ok) return bad(video.status, video.detail);
     const variants = input.variants.map((v) => ({ ...v, id: v.id ?? id() }));
+    if (video.change === "remove") delete p.video;
+    else if (video.change === "set") p.video = video.video;
+    else if (p.video) p.video = { ...p.video, posterUrl: images.urls[0] ?? "" };
+    markAttached([...images.consumed, ...video.consumed]);
     Object.assign(p, {
       name: input.name,
       description: input.description,
-      images: input.images,
-      imageUrl: input.images[0] ?? "",
+      images: images.urls,
+      imageUrl: images.urls[0] ?? "",
       attributes: input.attributes,
       options: input.options,
       variants,
@@ -1376,9 +1536,11 @@ export const commerceHandlers = [
       ["DRAFT", "REJECTED"].includes(p.status)
     ) {
       p.status = "PENDING_REVIEW";
-      (p as ProductDetail & { reviewAt?: string }).reviewAt = new Date(
-        Date.now() + 5000,
-      ).toISOString();
+      // Manual review: stays PENDING_REVIEW until an admin acts. Auto: published after 5 s.
+      if (!manualReview())
+        (p as ProductDetail & { reviewAt?: string }).reviewAt = new Date(
+          Date.now() + 5000,
+        ).toISOString();
     } else if (params.action === "hide" && p.status === "LIVE")
       p.status = "HIDDEN";
     else if (params.action === "unhide" && p.status === "HIDDEN")
@@ -1520,12 +1682,28 @@ export const commerceHandlers = [
     HttpResponse.json(getDB().settings[sellerId(request)!]),
   ),
   http.put(path("/seller/settings"), async ({ request }) => {
-    getDB().settings[sellerId(request)!] =
-      await body<
-        typeof getDB extends never
-          ? never
-          : import("../../features/commerce/types").SellerSettings
-      >(request);
+    const input =
+      await body<import("../../features/commerce/types").SellerSettings>(
+        request,
+      );
+    const { logo, banner, ...settings } = input;
+    const refs = [
+      ["logo", logo, "SHOP_LOGO"],
+      ["banner", banner, "SHOP_BANNER"],
+    ] as const;
+    const consumed: string[] = [];
+    for (const [field, ref, purpose] of refs) {
+      if (ref === undefined) continue;
+      if (!isUploadRef(ref)) return bad(422, "This file cannot be used here.");
+      const checked = checkAttach(request, [ref.uploadId], [purpose]);
+      if (!checked.ok) return bad(checked.status, checked.detail);
+      settings[field === "logo" ? "logoUrl" : "bannerUrl"] = mockFileUrl(
+        ref.uploadId,
+      );
+      consumed.push(ref.uploadId);
+    }
+    markAttached(consumed);
+    getDB().settings[sellerId(request)!] = settings;
     saveDB();
     return HttpResponse.json(getDB().settings[sellerId(request)!]);
   }),

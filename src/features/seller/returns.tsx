@@ -368,16 +368,16 @@ export function ReturnDetailPage() {
               {ret.photos.length > 0 && (
                 <ul aria-label="Photos" className="mt-3 flex flex-wrap gap-2">
                   {ret.photos.map((p, i) => (
-                    <li key={`${i}-${p.slice(0, 24)}`}>
-                      {p.startsWith("data:") || p.startsWith("http") ? (
+                    <li key={`${i}-${p.objectKey}`}>
+                      {p.url ? (
                         <ProductThumb
-                          src={p}
+                          src={p.url}
                           alt={`Return photo ${i + 1}`}
                           size={72}
                         />
                       ) : (
                         <span className="inline-block rounded-sm border border-border px-2 py-1 text-xs">
-                          {p}
+                          {p.name}
                         </span>
                       )}
                     </li>

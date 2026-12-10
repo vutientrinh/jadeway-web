@@ -421,6 +421,30 @@ describe("A-12 categories", () => {
 });
 
 describe("A-13 moderation", () => {
+  it("shows the product video in the review panel, without autoplay", async () => {
+    const product = getDB().products.find((p) => p.status === "LIVE")!;
+    product.status = "PENDING_REVIEW";
+    product.video = {
+      url: "/api/_mock/uploads/v1",
+      posterUrl: product.imageUrl,
+      durationSeconds: 12,
+    };
+    saveDB();
+    await api<PageResponse<ModerationProduct>>("/admin/catalog/moderation");
+    mount("/admin/marketplace/moderation");
+    const preview = await screen.findByRole(
+      "article",
+      { name: `Preview: ${product.name}` },
+      { timeout: 5000 },
+    );
+    const video = within(preview).getByLabelText(
+      `${product.name}, product video`,
+    ) as HTMLVideoElement;
+    expect(video).toHaveAttribute("src", "/api/_mock/uploads/v1");
+    expect(video.controls).toBe(true);
+    expect(video.autoplay).toBe(false);
+    expect(within(preview).getByText("12 s")).toBeInTheDocument();
+  });
   it("rejects a pending listing with a reason", async () => {
     // The seed has no listing waiting for review: send one back to the queue.
     getDB().products.find((p) => p.status === "LIVE")!.status =

@@ -19,7 +19,7 @@ import { seedReturns, type StoredReturn } from "./returns";
  * is thrown away and re-seeded on load, so nobody has to clear localStorage by hand (TASK-058 D2).
  * The storage key names stay the same.
  */
-export const SEED_VERSION = 5;
+export const SEED_VERSION = 6;
 
 export interface DB {
   seedVersion?: number;
@@ -486,7 +486,9 @@ export function seed(): DB {
               ? ["PAY", "CANCEL"]
               : status === "SHIPPED"
                 ? ["TRACK"]
-                : [],
+                : status === "DELIVERED"
+                  ? ["CONFIRM_RECEIVED", "TRACK"]
+                  : [],
           items: [
             {
               id: uid(),
@@ -717,6 +719,7 @@ export function saveDB(): void {
 }
 export function resetCommerceDB(): void {
   localStorage.removeItem(legacyKey);
+  localStorage.removeItem("payment-uploads-mock-v1");
   memory = seed();
   saveDB();
 }

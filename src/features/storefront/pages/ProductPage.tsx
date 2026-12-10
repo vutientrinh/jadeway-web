@@ -109,6 +109,7 @@ function ProductView({ product }: { product: ProductDetail }) {
           <ImageGallery
             images={product.images.length ? product.images : [product.imageUrl]}
             alt={product.name}
+            video={product.video}
           />
         </div>
         <div className="min-w-0 space-y-5 lg:sticky lg:top-4 lg:col-span-5">

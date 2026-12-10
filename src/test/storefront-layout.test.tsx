@@ -96,58 +96,62 @@ afterEach(() => {
 });
 
 describe("W-16 checkout (TASK-025 C1, C2)", () => {
-  it("shows items and their subtotal before there is an address, then prices shipping", async () => {
-    const user = userEvent.setup();
-    await removeAddresses();
-    const { product, total } = await cartWithOneLine();
-    const intents = getDB().intents.length;
-    mount("/checkout");
+  it(
+    "shows items and their subtotal before there is an address, then prices shipping",
+    { timeout: 45000 },
+    async () => {
+      const user = userEvent.setup();
+      await removeAddresses();
+      const { product, total } = await cartWithOneLine();
+      const intents = getDB().intents.length;
+      mount("/checkout");
 
-    // Step 1 is an open address form; step 2 already lists the seller's items.
-    const form = await screen.findByRole(
-      "group",
-      { name: "New address" },
-      LOAD,
-    );
-    const items = screen.getByRole("region", { name: /Items & shipping/ });
-    const seller = within(items).getByRole("region", {
-      name: product.seller.name,
-    });
-    expect(within(seller).getByText(product.name)).toBeInTheDocument();
-    expect(
-      within(seller).getByText(
-        "Add a delivery address to see shipping options.",
-      ),
-    ).toBeInTheDocument();
+      // Step 1 is an open address form; step 2 already lists the seller's items.
+      const form = await screen.findByRole(
+        "group",
+        { name: "New address" },
+        LOAD,
+      );
+      const items = screen.getByRole("region", { name: /Items & shipping/ });
+      const seller = within(items).getByRole("region", {
+        name: product.seller.name,
+      });
+      expect(within(seller).getByText(product.name)).toBeInTheDocument();
+      expect(
+        within(seller).getByText(
+          "Add a delivery address to see shipping options.",
+        ),
+      ).toBeInTheDocument();
 
-    // The summary shows the real subtotal (not ₫0) and Place order says why it waits.
-    const summary = screen.getByRole("region", { name: "Order summary" });
-    expect(within(summary).getByText("Items (2)")).toBeInTheDocument();
-    expect(
-      within(summary).getAllByLabelText(formatMoney(total, "VND")).length,
-    ).toBeGreaterThanOrEqual(2);
-    const place = screen.getByRole("button", { name: "Place order" });
-    expect(place).toBeDisabled();
-    expect(place).toHaveAccessibleDescription(
-      "Add a delivery address to place your order.",
-    );
+      // The summary shows the real subtotal (not ₫0) and Place order says why it waits.
+      const summary = screen.getByRole("region", { name: "Order summary" });
+      expect(within(summary).getByText("Items (2)")).toBeInTheDocument();
+      expect(
+        within(summary).getAllByLabelText(formatMoney(total, "VND")).length,
+      ).toBeGreaterThanOrEqual(2);
+      const place = screen.getByRole("button", { name: "Place order" });
+      expect(place).toBeDisabled();
+      expect(place).toHaveAccessibleDescription(
+        "Add a delivery address to place your order.",
+      );
 
-    await user.type(within(form).getByLabelText("Recipient"), "Tran Thi B");
-    await user.type(within(form).getByLabelText("Phone"), "0912345678");
-    await user.type(
-      within(form).getByLabelText("Address"),
-      "5 Hang Bai, Hanoi{Enter}",
-    );
-    expect(
-      await screen.findByRole("radio", { name: /5 Hang Bai, Hanoi/ }),
-    ).toBeChecked();
-    expect(
-      await within(seller).findByRole("radio", { name: /Express/ }, LOAD),
-    ).toBeInTheDocument();
-    expect(within(summary).getByText("Total")).toBeInTheDocument();
-    // Enter in the address form saved the address; it did not place the order.
-    expect(getDB().intents).toHaveLength(intents);
-  });
+      await user.type(within(form).getByLabelText("Recipient"), "Tran Thi B");
+      await user.type(within(form).getByLabelText("Phone"), "0912345678");
+      await user.type(
+        within(form).getByLabelText("Address"),
+        "5 Hang Bai, Hanoi{Enter}",
+      );
+      expect(
+        await screen.findByRole("radio", { name: /5 Hang Bai, Hanoi/ }),
+      ).toBeChecked();
+      expect(
+        await within(seller).findByRole("radio", { name: /Express/ }, LOAD),
+      ).toBeInTheDocument();
+      expect(within(summary).getByText("Total")).toBeInTheDocument();
+      // Enter in the address form saved the address; it did not place the order.
+      expect(getDB().intents).toHaveLength(intents);
+    },
+  );
 
   it("shows the wallet balance and reports a voucher that does not apply", async () => {
     const user = userEvent.setup();

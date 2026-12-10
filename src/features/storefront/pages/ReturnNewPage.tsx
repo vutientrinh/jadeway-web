@@ -1,4 +1,10 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { ArrowLeft, ImagePlus } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -24,17 +30,24 @@ import { ListSkeleton, StoreNotFound } from "../components/States";
 import { errorMessage, useIdempotencyKey } from "../hooks";
 import { formatOrderDateTime, lineTotal, sumMoney } from "../lib";
 import { type } from "../type";
+import {
+  UPLOAD_LIMITS,
+  acceptFor,
+  uploadFile,
+  validateCount,
+  validateFile,
+} from "../../../lib/uploads";
 
-const MAX_PHOTOS = 5;
-const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const MAX_PHOTOS = UPLOAD_LIMITS.RETURN_PHOTO.maxCount;
 
-const readFile = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
+/** A photo being uploaded or uploaded; `uploadId` appears when the PUT finished. */
+interface PhotoEntry {
+  key: string;
+  name: string;
+  previewUrl: string;
+  progress: number;
+  uploadId?: string;
+}
 
 /** W-21 Return request: pick items and quantities, a reason, photos and where the refund goes. */
 export default function ReturnNewPage() {
@@ -47,8 +60,17 @@ export default function ReturnNewPage() {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [reason, setReason] = useState<ReturnReason | "">("");
   const [comment, setComment] = useState("");
-  const [photos, setPhotos] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<PhotoEntry[]>([]);
   const [photoError, setPhotoError] = useState<string>();
+  // Local previews are object URLs: release them when the page goes away.
+  const previews = useRef<string[]>([]);
+  useEffect(() => {
+    previews.current = photos.map((p) => p.previewUrl);
+  }, [photos]);
+  useEffect(
+    () => () => previews.current.forEach((url) => URL.revokeObjectURL(url)),
+    [],
+  );
   const fileInput = useRef<HTMLInputElement>(null);
   const [refundTo, setRefundTo] = useState<ReturnRefundTo>("WALLET");
   const [errors, setErrors] = useState<{ items?: string; reason?: string }>({});
@@ -58,7 +80,14 @@ export default function ReturnNewPage() {
     .filter(([, q]) => q > 0)
     .map(([orderItemId, quantity]) => ({ orderItemId, quantity }));
   const idem = useIdempotencyKey(
-    JSON.stringify({ orderId, lines, reason, comment, photos, refundTo }),
+    JSON.stringify({
+      orderId,
+      lines,
+      reason,
+      comment,
+      photos: photos.map((p) => p.uploadId ?? p.key),
+      refundTo,
+    }),
   );
 
   if (!orderId)
@@ -112,33 +141,44 @@ export default function ReturnNewPage() {
     setQuantities((q) => ({ ...q, [orderItemId]: value }));
     setErrors((e) => ({ ...e, items: undefined }));
   }
-  async function addPhotos(e: ChangeEvent<HTMLInputElement>) {
+  function addPhotos(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
     setPhotoError(undefined);
-    const room = MAX_PHOTOS - photos.length;
-    if (files.length > room)
+    const accepted = files.slice(0, Math.max(0, MAX_PHOTOS - photos.length));
+    if (files.length > accepted.length)
       setPhotoError(
-        room > 0
-          ? `You can add ${room} more ${room === 1 ? "photo" : "photos"}.`
-          : `You can add up to ${MAX_PHOTOS} photos.`,
+        validateCount("RETURN_PHOTO", photos.length, files.length)?.replace(
+          /files?\.$/,
+          "photos.",
+        ),
       );
-    const accepted = files.slice(0, Math.max(0, room));
-    if (accepted.some((f) => !f.type.startsWith("image/"))) {
-      setPhotoError("Only image files can be added.");
-      return;
-    }
-    if (accepted.some((f) => f.size > MAX_PHOTO_BYTES)) {
-      setPhotoError("Each photo must be smaller than 5 MB.");
-      return;
-    }
-    try {
-      const urls = await Promise.all(accepted.map(readFile));
-      setPhotos((current) => [...current, ...urls].slice(0, MAX_PHOTOS));
-    } catch {
-      setPhotoError("Could not read that photo. Try another file.");
+    for (const file of accepted) {
+      const invalid = validateFile("RETURN_PHOTO", file);
+      if (invalid) {
+        setPhotoError(invalid);
+        continue;
+      }
+      const key = crypto.randomUUID();
+      const previewUrl = URL.createObjectURL(file);
+      setPhotos((current) => [
+        ...current,
+        { key, name: file.name, previewUrl, progress: 0 },
+      ]);
+      const patch = (change: Partial<PhotoEntry>) =>
+        setPhotos((current) =>
+          current.map((p) => (p.key === key ? { ...p, ...change } : p)),
+        );
+      uploadFile("RETURN_PHOTO", file, (progress) => patch({ progress }))
+        .then(({ uploadId }) => patch({ uploadId, progress: 1 }))
+        .catch((err: unknown) => {
+          URL.revokeObjectURL(previewUrl);
+          setPhotos((current) => current.filter((p) => p.key !== key));
+          setPhotoError(errorMessage(err, "Could not upload that photo."));
+        });
     }
   }
+  const uploading = photos.some((p) => !p.uploadId);
   async function submit(e: FormEvent) {
     e.preventDefault();
     const next: typeof errors = {};
@@ -147,6 +187,10 @@ export default function ReturnNewPage() {
     setErrors(next);
     setSubmitError(undefined);
     if (Object.keys(next).length) return;
+    if (uploading) {
+      setSubmitError("Wait for the photos to finish uploading.");
+      return;
+    }
     try {
       const created = await create.mutateAsync({
         idempotencyKey: idem.key,
@@ -154,7 +198,7 @@ export default function ReturnNewPage() {
         items: lines,
         reason: reason as ReturnReason,
         ...(comment.trim() ? { comment: comment.trim() } : {}),
-        photos,
+        photos: photos.map((p) => ({ uploadId: p.uploadId! })),
         refundTo,
       });
       toast.success(`Return ${created.returnNumber} sent to the seller`);
@@ -306,9 +350,16 @@ export default function ReturnNewPage() {
                 Photos (optional, up to {MAX_PHOTOS})
               </p>
               <PhotoGrid
-                photos={photos}
+                photos={photos.map((p) => ({
+                  url: p.previewUrl,
+                  name: p.name,
+                  progress: p.progress,
+                }))}
                 onRemove={(i) =>
-                  setPhotos((current) => current.filter((_, n) => n !== i))
+                  setPhotos((current) => {
+                    URL.revokeObjectURL(current[i]?.previewUrl ?? "");
+                    return current.filter((_, n) => n !== i);
+                  })
                 }
               />
               {photos.length < MAX_PHOTOS && (
@@ -324,10 +375,10 @@ export default function ReturnNewPage() {
                   <Input
                     ref={fileInput}
                     type="file"
-                    accept="image/*"
+                    accept={acceptFor("RETURN_PHOTO")}
                     multiple
                     aria-labelledby="photos-label"
-                    onChange={(e) => void addPhotos(e)}
+                    onChange={addPhotos}
                     className="hidden"
                   />
                 </>

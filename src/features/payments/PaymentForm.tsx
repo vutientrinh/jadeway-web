@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Radio } from "../../components/ui/radio";
 import { Select } from "../../components/ui/select";
 import { Field } from "../../components/ui/field";
@@ -33,9 +33,21 @@ export default function PaymentForm() {
     queryKey: ["eligible-orders"],
     queryFn: () => orders("PENDING"),
   });
+  // One Idempotency-Key per attempt: the same order + method keeps its key, so a retry after a
+  // timeout or a 5xx cannot create a second payment; changing either starts a new attempt.
+  const attempt = useRef<{ signature: string; key: string } | null>(null);
+  const idempotencyKey = () => {
+    const signature = `${id}:${method}`;
+    if (attempt.current?.signature !== signature)
+      attempt.current = { signature, key: crypto.randomUUID() };
+    return attempt.current.key;
+  };
   const mutation = useMutation({
     mutationFn: async () => {
-      const r = await api.POST("/payments", { body: { orderId: id, method } });
+      const r = await api.POST("/payments", {
+        body: { orderId: id, method },
+        headers: { "Idempotency-Key": idempotencyKey() },
+      });
       if (r.error) throw r.error;
       return r.data;
     },
@@ -48,7 +60,7 @@ export default function PaymentForm() {
       const p = e as ProblemDetail;
       setError(
         p.detail ??
-          "The result is unknown. Check the payment list before attempting again.",
+          "The result is unknown. Retrying is safe (the same request key is reused), or check the payment list.",
       );
       if (!p.status || p.status >= 500) setAmbiguous(true);
       void query.refetch();
@@ -144,7 +156,7 @@ export default function PaymentForm() {
           <Button
             type="submit"
             className="mt-6 w-full"
-            disabled={mutation.isPending || ambiguous}
+            disabled={mutation.isPending}
           >
             Review payment
           </Button>

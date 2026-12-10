@@ -1,3 +1,4 @@
+import { onboardingView } from "../commerce/uploads";
 import Big from "big.js";
 import { http, HttpResponse } from "msw";
 import type {
@@ -386,7 +387,9 @@ function sellerDetail(sellerId: string): AdminSellerDetail | undefined {
   return {
     ...row,
     statusReason: adminState().sellerStatusReason[sellerId],
-    onboarding: db.onboarding[sellerId]?.steps ?? {},
+    onboarding: db.onboarding[sellerId]
+      ? onboardingView(db.onboarding[sellerId]).steps
+      : {},
     recentOrders: (db.orders as StoredOrder[])
       .filter((o) => o.seller.id === sellerId)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
