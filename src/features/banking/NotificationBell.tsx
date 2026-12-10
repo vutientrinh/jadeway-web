@@ -7,6 +7,7 @@ import {
   useNotifications,
   useUnreadCount,
 } from "../commerce/api";
+import { UnreadDot } from "@/components/UnreadDot";
 
 function badgeText(count: number) {
   return count > 9 ? "9+" : String(count);
@@ -150,12 +151,9 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
                   if (!item.readAt) markRead.mutate({ ids: [item.id] });
                   onClose();
                 }}
-                className="flex min-h-11 items-start gap-2 rounded-sm py-2 text-sm hover:bg-muted"
+                className={`flex min-h-11 items-start gap-2 rounded-sm px-2 py-2 text-sm ${item.readAt ? "hover:bg-muted" : "bg-primary-soft hover:bg-primary/15"}`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`mt-1.5 size-2 shrink-0 rounded-full ${item.readAt ? "bg-transparent" : "bg-primary"}`}
-                />
+                <UnreadDot unread={!item.readAt} />
                 <span className="min-w-0 flex-1">
                   <span
                     className={`block truncate ${item.readAt ? "" : "font-medium"}`}
