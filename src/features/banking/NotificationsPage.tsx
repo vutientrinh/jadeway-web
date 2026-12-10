@@ -6,6 +6,7 @@ import { Illustration } from "../../components/brand/Illustration";
 import { pageTitle } from "../../config/brand";
 import { useMarkNotificationsRead, useNotifications } from "../commerce/api";
 import type { ShopperNotification } from "../commerce/types";
+import { UnreadDot } from "@/components/UnreadDot";
 
 function formatTime(iso: string) {
   return new Intl.DateTimeFormat(undefined, {
@@ -46,12 +47,9 @@ export default function NotificationsPage() {
                 onClick={() => {
                   if (!item.readAt) markRead.mutate({ ids: [item.id] });
                 }}
-                className="flex min-h-14 items-start gap-3 p-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                className={`flex min-h-14 items-start gap-3 p-3 focus-visible:outline-2 focus-visible:outline-ring ${item.readAt ? "hover:bg-muted" : "bg-primary-soft hover:bg-primary/15"}`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`mt-2 size-2 shrink-0 rounded-full ${item.readAt ? "bg-transparent" : "bg-primary"}`}
-                />
+                <UnreadDot unread={!item.readAt} />
                 <span className="min-w-0 flex-1">
                   <span
                     className={`block ${item.readAt ? "" : "font-semibold"}`}
