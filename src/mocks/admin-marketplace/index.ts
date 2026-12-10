@@ -39,7 +39,7 @@ const id = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 const DEFAULT_COMMISSION = "5.0";
 const SLA_MS = 24 * 3600 * 1000;
-const PAID_STATUSES: SellerOrderStatus[] = [
+export const PAID_STATUSES: SellerOrderStatus[] = [
   "PAID",
   "CONFIRMED",
   "PACKED",
@@ -54,13 +54,13 @@ const CANCELLABLE: SellerOrderStatus[] = [
   "PACKED",
 ];
 
-type StoredOrder = SellerOrderDetail & {
+export type StoredOrder = SellerOrderDetail & {
   ownerId: string;
   paymentIntentId?: string;
 };
-type StaffUser = BankingView["users"][number];
+export type StaffUser = BankingView["users"][number];
 
-const problem = (
+export const problem = (
   status: number,
   detail: string,
   fieldErrors: { field: string; message: string }[] = [],
@@ -85,7 +85,7 @@ const problem = (
     { status, headers: { "Content-Type": "application/problem+json" } },
   );
 
-function staff(request: Request): StaffUser | undefined {
+export function staff(request: Request): StaffUser | undefined {
   const token = /^Bearer (.+)$/.exec(
     request.headers.get("Authorization") ?? "",
   )?.[1];
@@ -112,7 +112,7 @@ function guard(request: Request, write?: "ops" | "commission") {
   return { user };
 }
 
-function audit(
+export function audit(
   actor: StaffUser,
   action: string,
   subject: string,
@@ -133,7 +133,7 @@ function audit(
   saveAdminState();
 }
 
-const body = async <T>(request: Request): Promise<Partial<T>> => {
+export const body = async <T>(request: Request): Promise<Partial<T>> => {
   try {
     return (await request.json()) as Partial<T>;
   } catch {
@@ -141,7 +141,7 @@ const body = async <T>(request: Request): Promise<Partial<T>> => {
   }
 };
 
-function page<T>(items: T[], url: URL) {
+export function page<T>(items: T[], url: URL) {
   const p = Math.max(0, Number(url.searchParams.get("page")) || 0);
   const size = Math.min(
     100,
@@ -175,7 +175,7 @@ function sortRows<T extends object>(
   });
 }
 
-const sum = (values: string[]) =>
+export const sum = (values: string[]) =>
   values.reduce((s, v) => s.plus(v), new Big(0)).toFixed(0);
 
 // ---------- customers ----------
@@ -215,7 +215,7 @@ function customerRow(
 
 // ---------- orders ----------
 
-function customerOf(order: StoredOrder) {
+export function customerOf(order: StoredOrder) {
   const user = banking().users.find(
     (u) => order.ownerId === u.id || order.ownerId === `phone:${u.phone}`,
   );
@@ -231,7 +231,7 @@ function parentNumber(order: StoredOrder) {
   return order.orderNumber.replace(/-[A-Z]$/, "");
 }
 
-function slaBreached(order: StoredOrder) {
+export function slaBreached(order: StoredOrder) {
   if (order.status !== "PAID") return false;
   const paidAt =
     order.payment.paidAt ??
@@ -240,7 +240,7 @@ function slaBreached(order: StoredOrder) {
   return Date.now() - Date.parse(paidAt) > SLA_MS;
 }
 
-function orderRow(order: StoredOrder): AdminSellerOrderRow {
+export function orderRow(order: StoredOrder): AdminSellerOrderRow {
   return {
     id: order.id,
     orderNumber: order.orderNumber,

@@ -113,3 +113,18 @@ test('someone else\'s upload is a 403 on attach', async (context) => {
   const response = await fetch(`${base}/api/me/returns`, { method: 'POST', headers: { Authorization: `Bearer ${other}`, 'Content-Type': 'application/json', 'Idempotency-Key': 'x' }, body: JSON.stringify({ orderId: 'o', items: [], reason: 'DAMAGED', refundTo: 'WALLET', photos: [{ uploadId: created.uploadId }] }) });
   assert.equal(response.status, 403);
 });
+
+test('sessions list, revoke one, sign out others (TASK-032 M-52)', async (context) => {
+  const base = await start(context);
+  assert.equal((await fetch(`${base}/api/me/sessions`)).status, 401);
+  const token = await signIn(base);
+  const auth = { Authorization: `Bearer ${token}` };
+  const list = await (await fetch(`${base}/api/me/sessions`, { headers: auth })).json();
+  assert.equal(list[0].current, true);
+  assert.equal(list.length, 3);
+  assert.equal((await fetch(`${base}/api/me/sessions/current`, { method: 'DELETE', headers: auth })).status, 422);
+  assert.equal((await fetch(`${base}/api/me/sessions/sess-ipad`, { method: 'DELETE', headers: auth })).status, 204);
+  assert.equal((await fetch(`${base}/api/me/sessions/sess-ipad`, { method: 'DELETE', headers: auth })).status, 404);
+  assert.equal((await fetch(`${base}/api/me/sessions/sign-out-others`, { method: 'POST', headers: auth })).status, 204);
+  assert.equal((await (await fetch(`${base}/api/me/sessions`, { headers: auth })).json()).length, 1);
+});

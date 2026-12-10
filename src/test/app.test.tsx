@@ -13,9 +13,9 @@ function RouteJump({ to }: { to: string }) {
   const navigate = useNavigate();
   return <button onClick={() => navigate(to)}>Open restricted area</button>;
 }
-async function staffSignIn() {
+async function staffSignIn(login = "admin") {
   const user = userEvent.setup();
-  await user.type(await screen.findByLabelText("Staff login"), "admin");
+  await user.type(await screen.findByLabelText("Staff login"), login);
   await user.type(screen.getByLabelText("Password"), "demo123");
   await user.click(screen.getByRole("button", { name: "Staff sign in" }));
   expect(
@@ -156,7 +156,7 @@ describe("App", () => {
       screen.getByRole("link", { name: "Go to the admin workspace" }),
     );
     expect(
-      await screen.findByRole("heading", { name: "Dashboard" }),
+      await screen.findByRole("heading", { name: "Admin home" }),
     ).toBeInTheDocument();
     await user.click(
       screen.getByRole("button", { name: "Open restricted area" }),
@@ -173,7 +173,7 @@ describe("App", () => {
         <App />
       </MemoryRouter>,
     );
-    const user = await staffSignIn();
+    const user = await staffSignIn("finance");
     await user.click(
       screen.getByRole("button", { name: "Open restricted area" }),
     );
@@ -194,7 +194,7 @@ describe("App", () => {
     const user = await staffSignIn();
     await screen.findByRole(
       "heading",
-      { name: "Dashboard" },
+      { name: "Admin home" },
       { timeout: 5000 },
     );
     await user.keyboard("{Control>}k{/Control}");
@@ -229,7 +229,7 @@ describe("App", () => {
     );
     await staffSignIn();
     expect(
-      await screen.findByRole("heading", { name: "Dashboard" }),
+      await screen.findByRole("heading", { name: "Admin home" }),
     ).toBeInTheDocument();
   });
 

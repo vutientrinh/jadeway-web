@@ -414,6 +414,42 @@ function topUpsFor(userId: string): TopUpEvent[] {
     return [];
   }
 }
+function requestNotificationsFor(userId: string): ShopperNotification[] {
+  try {
+    const stored = localStorage.getItem("payment-banking-mock-v3");
+    if (!stored) return [];
+    const parsed = JSON.parse(stored) as {
+      users?: { id: string; fullName: string }[];
+      requests?: {
+        id: string;
+        requesterId: string;
+        payerId: string;
+        amount: string;
+        status: string;
+        createdAt: string;
+      }[];
+    };
+    return (parsed.requests ?? [])
+      .filter((r) => r.payerId === userId)
+      .map((r): ShopperNotification => {
+        const id = `request-${r.id}`;
+        const name =
+          parsed.users?.find((u) => u.id === r.requesterId)?.fullName ??
+          "Someone";
+        return {
+          id,
+          kind: "WALLET",
+          title: "Money request",
+          body: `${name} asked you for ${r.amount} VND.`,
+          href: "/wallet/request",
+          createdAt: r.createdAt,
+          readAt: getDB().notificationReadAt?.[id] ?? null,
+        };
+      });
+  } catch {
+    return [];
+  }
+}
 function notificationsFor(request: Request): ShopperNotification[] {
   const db = getDB();
   db.notificationReadAt ??= {};
@@ -462,9 +498,12 @@ function notificationsFor(request: Request): ShopperNotification[] {
     (r) => belongs(request, { ownerId: r.ownerId } as StoredOrder),
     db.notificationReadAt,
   );
-  return [...orderNotifications, ...topUpNotifications, ...returnItems].sort(
-    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
-  );
+  return [
+    ...orderNotifications,
+    ...topUpNotifications,
+    ...requestNotificationsFor(user.id),
+    ...returnItems,
+  ].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }
 export const commerceHandlers = [
   ...uploadHandlers,

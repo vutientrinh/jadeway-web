@@ -43,6 +43,7 @@ import {
 } from "../features/storefront/routes";
 import { sellerRoutes } from "../features/seller";
 import { adminMarketplaceRoutes } from "../features/admin-marketplace/routes";
+import { backofficeRoutes } from "../features/backoffice/routes";
 const AppShell = lazy(() =>
   import("./AppShell").then((m) => ({ default: m.AppShell })),
 );
@@ -124,7 +125,9 @@ const OrderForm = lazy(() => import("../features/orders/OrderForm"));
 const OrderDetail = lazy(() => import("../features/orders/OrderDetail"));
 const PaymentForm = lazy(() => import("../features/payments/PaymentForm"));
 const PaymentDetail = lazy(() => import("../features/payments/PaymentDetail"));
-const Dashboard = lazy(() => import("../features/dashboard/Dashboard"));
+const BackOfficeHome = lazy(
+  () => import("../features/backoffice-home/BackOfficeHome"),
+);
 const EventMonitor = lazy(() => import("../features/events/EventMonitor"));
 const queryClient = new QueryClient({
   mutationCache: new MutationCache({
@@ -268,6 +271,7 @@ registerRoutePages([
   ...storefrontShopperRoutes,
   ...sellerRoutes,
   ...adminMarketplaceRoutes,
+  ...backofficeRoutes,
 ]);
 
 function ScrollManager({ location }: { location: Location }) {
@@ -473,7 +477,7 @@ export function App() {
                   <Route path="notifications" element={<NotificationsPage />} />
                 </Route>
                 <Route path="/admin" element={<Guard staff />}>
-                  <Route index element={<Dashboard />} />
+                  <Route index element={<BackOfficeHome />} />
                   <Route path="settings" element={<DemoSettings />} />
                   <Route
                     path="wallets"
@@ -524,6 +528,9 @@ export function App() {
                   <Route path="payments/:id" element={<PaymentDetail />} />
                   {adminMarketplaceRoutes.map((route) =>
                     mountRoute(route, "admin-marketplace"),
+                  )}
+                  {backofficeRoutes.map((route) =>
+                    mountRoute(route, "backoffice"),
                   )}
 
                   <Route path="*" element={<Page title="Page not found" />} />

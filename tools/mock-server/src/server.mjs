@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { webcrypto } from 'node:crypto';
 import { getResponse } from 'msw';
+import { handleSessionsRoute, resetSessions } from './sessions.mjs';
 import { checkAttachments, handleUploadRoute, isUploadBytesPath, MAX_UPLOAD_BODY, resetUploads, seedUpload, uploadUrl } from './uploads.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -43,6 +44,7 @@ export async function resetMocks() {
   resetCommerceDB();
   resetAdminMarketplace();
   resetUploads();
+  resetSessions();
   seedVideoUpload();
   return { ok: true };
 }
@@ -84,6 +86,8 @@ export async function handleRequest(method, url, headers = {}, body) {
   const headerBag = headers instanceof Headers ? headers : new Headers(headers);
   const uploadResponse = await handleUploadRoute(method, requestUrl.pathname, headerBag, body, origin, (bag) => currentUser(bag));
   if (uploadResponse) return uploadResponse;
+  const sessionsResponse = await handleSessionsRoute(method, requestUrl.pathname, headerBag, (bag) => currentUser(bag));
+  if (sessionsResponse) return sessionsResponse;
   if (method === 'POST' && requestUrl.pathname === '/api/me/returns') {
     const checked = await attachReturnPhotos(headerBag, body, origin);
     if (checked?.error) return checked.error;

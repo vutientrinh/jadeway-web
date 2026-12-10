@@ -18,6 +18,7 @@ Demo accounts (password `demo123` for all):
 | Seller owner | `0910000001` (Saigon Gadget House), `0910000002`, `0910000003` |
 | Admin | `admin` |
 | Finance | `finance` |
+| Support | `support` |
 
 The OTP code in the mock is always `123456`; the app shows it as a "Dev code" hint.
 

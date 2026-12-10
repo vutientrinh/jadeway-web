@@ -19,7 +19,7 @@ import { seedReturns, type StoredReturn } from "./returns";
  * is thrown away and re-seeded on load, so nobody has to clear localStorage by hand (TASK-058 D2).
  * The storage key names stay the same.
  */
-export const SEED_VERSION = 6;
+export const SEED_VERSION = 7;
 
 export interface DB {
   seedVersion?: number;
@@ -451,7 +451,8 @@ export function seed(): DB {
           status === "PENDING_PAYMENT"
             ? "CREATED"
             : status === "CANCELLED"
-              ? "CANCELLED"
+              ? // One cancelled order per kind of unpaid ending, so finance has failed / expired payments to look at.
+                (["EXPIRED", "FAILED", "CANCELLED"] as const)[shopper]
               : "SUCCEEDED";
         intents.push({
           id: intentId,
@@ -461,6 +462,11 @@ export function seed(): DB {
           status: paymentStatus,
           amount: variant.price,
           expiresAt: new Date(Date.parse(createdAt) + 900000).toISOString(),
+          ...(paymentStatus === "FAILED"
+            ? { failureReason: "The bank declined the transfer" }
+            : paymentStatus === "EXPIRED"
+              ? { failureReason: "Payment window expired" }
+              : {}),
         });
         return {
           ownerId: `phone:090000000${shopper + 1}`,
