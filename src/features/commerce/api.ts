@@ -74,13 +74,23 @@ function json(method: string, value?: unknown, key?: string): RequestInit {
 }
 function useCommerceMutation<TInput, TOutput>(
   execute: (input: TInput) => Promise<TOutput>,
-  /** `quiet`: the caller shows its own success message instead of the global one. */
-  options: { quiet?: boolean } = {},
+  /**
+   * `quiet`: the caller shows its own success message instead of the global one.
+   * `message`: the success toast text (default "Changes saved"); may depend on the input.
+   */
+  options: {
+    quiet?: boolean;
+    message?: string | ((input: TInput) => string);
+  } = {},
 ) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: execute,
-    meta: options.quiet ? { suppressSuccessToast: true } : undefined,
+    meta: options.quiet
+      ? { suppressSuccessToast: true }
+      : options.message
+        ? { successMessage: options.message }
+        : undefined,
     onSuccess: () => client.invalidateQueries({ queryKey: commerceKeys.all }),
   });
 }
@@ -180,17 +190,21 @@ export const useCart = () =>
     queryFn: () => request<Cart>("/cart"),
   });
 export const useAddCartItem = () =>
-  useCommerceMutation((input: { variantId: string; quantity: number }) =>
-    request<Cart>("/cart/items", json("POST", input)),
+  useCommerceMutation(
+    (input: { variantId: string; quantity: number }) =>
+      request<Cart>("/cart/items", json("POST", input)),
+    { quiet: true },
   );
 export const useUpdateCartItem = () =>
   useCommerceMutation(
     ({ id, ...input }: { id: string; quantity?: number; selected?: boolean }) =>
       request<Cart>(`/cart/items/${id}`, json("PATCH", input)),
+    { quiet: true },
   );
 export const useDeleteCartItem = () =>
-  useCommerceMutation((id: string) =>
-    request<Cart>(`/cart/items/${id}`, json("DELETE")),
+  useCommerceMutation(
+    (id: string) => request<Cart>(`/cart/items/${id}`, json("DELETE")),
+    { quiet: true },
   );
 export const useCheckoutQuote = () =>
   useCommerceMutation(
@@ -200,6 +214,7 @@ export const useCheckoutQuote = () =>
       shippingOptionIds?: Record<string, string>;
       voucherCode?: string;
     }) => request<CheckoutQuote>("/checkout/quote", json("POST", input)),
+    { quiet: true },
   );
 export const useCheckout = () =>
   useCommerceMutation(
@@ -208,6 +223,7 @@ export const useCheckout = () =>
       ...input
     }: CheckoutRequest & { idempotencyKey: string }) =>
       request<CheckoutResult>("/checkout", json("POST", input, idempotencyKey)),
+    { message: "Order placed" },
   );
 export const usePaymentIntent = (id: string) =>
   useQuery({
@@ -239,10 +255,13 @@ export const useConfirmPayment = () =>
           input.idempotencyKey,
         ),
       ),
+    { message: "Payment confirmed" },
   );
 export const useCancelPayment = () =>
-  useCommerceMutation((id: string) =>
-    request<PaymentIntent>(`/payment-intents/${id}/cancel`, json("POST")),
+  useCommerceMutation(
+    (id: string) =>
+      request<PaymentIntent>(`/payment-intents/${id}/cancel`, json("POST")),
+    { message: "Payment cancelled" },
   );
 export const useSimulatePayment = () =>
   useCommerceMutation(
@@ -251,6 +270,12 @@ export const useSimulatePayment = () =>
         `/dev/payment-intents/${id}/simulate`,
         json("POST", { outcome }),
       ),
+    {
+      message: ({ outcome }) =>
+        outcome === "SUCCEEDED"
+          ? "Payment simulated"
+          : "Payment failure simulated",
+    },
   );
 export const useShopperOrders = (params: Params = {}) =>
   useQuery({
@@ -309,6 +334,7 @@ export const useRetryPayment = () =>
         `/me/orders/${parentOrderId}/pay`,
         json("POST", { paymentMethod }, idempotencyKey),
       ),
+    { message: "Payment started" },
   );
 export const useShopperOrderAction = () =>
   useCommerceMutation(
@@ -325,6 +351,7 @@ export const useShopperOrderAction = () =>
         `/me/orders/${id}/${action}`,
         json("POST", action === "cancel" ? { reason } : undefined),
       ),
+    { quiet: true },
   );
 export const useOnboarding = () =>
   useQuery({
@@ -340,14 +367,17 @@ export const useSaveOnboarding = () =>
       step: OnboardingStep;
       data: NonNullable<OnboardingSteps[OnboardingStep]>;
     }) => request<Onboarding>(`/seller/onboarding/${step}`, json("PUT", data)),
+    { message: "Step saved" },
   );
 export const useSubmitOnboarding = () =>
-  useCommerceMutation(() =>
-    request<Onboarding>("/seller/onboarding/submit", json("POST")),
+  useCommerceMutation(
+    () => request<Onboarding>("/seller/onboarding/submit", json("POST")),
+    { message: "Submitted for review" },
   );
 export const useApproveOnboarding = () =>
-  useCommerceMutation(() =>
-    request<Onboarding>("/dev/seller/onboarding/approve", json("POST")),
+  useCommerceMutation(
+    () => request<Onboarding>("/dev/seller/onboarding/approve", json("POST")),
+    { message: "Shop approved" },
   );
 export const useSellerDashboard = () =>
   useQuery({
@@ -376,28 +406,39 @@ export const useSaveSellerProduct = () =>
     { quiet: true },
   );
 export const useDuplicateSellerProduct = () =>
-  useCommerceMutation(async (id: string) => {
-    const original = await request<ProductDetail>(`/seller/products/${id}`);
-    const data: ProductWrite = {
-      name: `${original.name} (copy)`,
-      categorySlug: original.category.slug,
-      description: original.description,
-      images: original.images.map((url) => ({ url })),
-      attributes: original.attributes,
-      options: original.options,
-      variants: original.variants.map((variant) => ({
-        ...variant,
-        id: undefined,
-        sku: `${variant.sku}-COPY-${crypto.randomUUID().slice(0, 8)}`,
-      })),
-    };
-    return request<ProductDetail>("/seller/products", json("POST", data));
-  });
+  useCommerceMutation(
+    async (id: string) => {
+      const original = await request<ProductDetail>(`/seller/products/${id}`);
+      const data: ProductWrite = {
+        name: `${original.name} (copy)`,
+        categorySlug: original.category.slug,
+        description: original.description,
+        images: original.images.map((url) => ({ url })),
+        attributes: original.attributes,
+        options: original.options,
+        variants: original.variants.map((variant) => ({
+          ...variant,
+          id: undefined,
+          sku: `${variant.sku}-COPY-${crypto.randomUUID().slice(0, 8)}`,
+        })),
+      };
+      return request<ProductDetail>("/seller/products", json("POST", data));
+    },
+    { message: "Product duplicated" },
+  );
 export const useSellerProductAction = (options: { quiet?: boolean } = {}) =>
   useCommerceMutation(
     ({ id, action }: { id: string; action: "submit" | "hide" | "unhide" }) =>
       request<ProductDetail>(`/seller/products/${id}/${action}`, json("POST")),
-    options,
+    {
+      ...options,
+      message: ({ action }) =>
+        ({
+          submit: "Submitted for review",
+          hide: "Product hidden",
+          unhide: "Product visible again",
+        })[action],
+    },
   );
 export const useInventory = (params: Params = {}) =>
   useQuery({
@@ -415,6 +456,7 @@ export const useAdjustInventory = () =>
   useCommerceMutation(
     ({ id, ...data }: { id: string; delta: number; reason: string }) =>
       request(`/seller/inventory/${id}/adjust`, json("POST", data)),
+    { message: "Stock updated" },
   );
 export const useSellerOrders = (params: Params = {}) =>
   useQuery({
@@ -445,6 +487,15 @@ export const useSellerOrderAction = () =>
         `/seller/orders/${id}/${action}`,
         json("POST", action === "reject" ? { reason } : undefined),
       ),
+    {
+      message: ({ action }) =>
+        ({
+          confirm: "Order confirmed",
+          reject: "Order rejected",
+          pack: "Order packed",
+          handover: "Handed over to the carrier",
+        })[action],
+    },
   );
 export const useSellerSettings = () =>
   useQuery({
@@ -452,8 +503,10 @@ export const useSellerSettings = () =>
     queryFn: () => request<SellerSettings>("/seller/settings"),
   });
 export const useSaveSellerSettings = () =>
-  useCommerceMutation((data: SellerSettings) =>
-    request<SellerSettings>("/seller/settings", json("PUT", data)),
+  useCommerceMutation(
+    (data: SellerSettings) =>
+      request<SellerSettings>("/seller/settings", json("PUT", data)),
+    { message: "Settings saved" },
   );
 
 // ---------- returns (TASK-040) ----------
@@ -476,6 +529,7 @@ export const useCreateReturn = () =>
   useCommerceMutation(
     ({ idempotencyKey, ...input }: ReturnCreate & { idempotencyKey: string }) =>
       request<ReturnDetail>("/me/returns", json("POST", input, idempotencyKey)),
+    { quiet: true },
   );
 export const useMyReturns = (params: Params = {}) =>
   useQuery({
@@ -491,16 +545,28 @@ export const useReturn = (id: string) =>
     refetchInterval: returnPoll,
   });
 export const useCancelReturn = () =>
-  useCommerceMutation((id: string) =>
-    request<ReturnDetail>(`/me/returns/${id}/cancel`, json("POST")),
+  useCommerceMutation(
+    (id: string) =>
+      request<ReturnDetail>(`/me/returns/${id}/cancel`, json("POST")),
+    { quiet: true },
   );
 export const useReturnMessage = () =>
-  useCommerceMutation(({ id, text }: { id: string; text: string }) =>
-    request<ReturnDetail>(`/me/returns/${id}/messages`, json("POST", { text })),
+  useCommerceMutation(
+    ({ id, text }: { id: string; text: string }) =>
+      request<ReturnDetail>(
+        `/me/returns/${id}/messages`,
+        json("POST", { text }),
+      ),
+    { message: "Message sent" },
   );
 export const useEscalateReturn = () =>
-  useCommerceMutation(({ id, note }: { id: string; note: string }) =>
-    request<ReturnDetail>(`/me/returns/${id}/escalate`, json("POST", { note })),
+  useCommerceMutation(
+    ({ id, note }: { id: string; note: string }) =>
+      request<ReturnDetail>(
+        `/me/returns/${id}/escalate`,
+        json("POST", { note }),
+      ),
+    { quiet: true },
   );
 export const useSellerReturns = (params: Params = {}) =>
   useQuery({
@@ -534,18 +600,31 @@ export const useSellerReturnAction = () =>
         json("POST", Object.keys(payload).length ? payload : undefined),
       );
     },
+    {
+      message: (input) =>
+        ({
+          approve: "Return approved",
+          reject: "Return rejected",
+          "confirm-received": "Return received",
+          messages: "Message sent",
+        })[input.action],
+    },
   );
 export const useExpireReturnDeadline = () =>
-  useCommerceMutation((id: string) =>
-    request<ReturnDetail>(`/dev/returns/${id}/expire-deadline`, json("POST")),
+  useCommerceMutation(
+    (id: string) =>
+      request<ReturnDetail>(`/dev/returns/${id}/expire-deadline`, json("POST")),
+    { message: "Return deadline expired" },
   );
 /** Dev: runs the daily "complete due orders" job; `force` skips the return window. */
 export const useCompleteDueOrders = () =>
-  useCommerceMutation((force: boolean) =>
-    request<{ completed: number; orderIds: string[] }>(
-      `/dev/orders/complete-due${force ? "?force=true" : ""}`,
-      json("POST"),
-    ),
+  useCommerceMutation(
+    (force: boolean) =>
+      request<{ completed: number; orderIds: string[] }>(
+        `/dev/orders/complete-due${force ? "?force=true" : ""}`,
+        json("POST"),
+      ),
+    { quiet: true },
   );
 export const useAdminReturns = (params: Params = {}) =>
   useQuery({
@@ -576,11 +655,14 @@ export const useDecideReturn = () =>
         `/admin/returns/${id}/decide`,
         json("POST", input),
       ),
+    { message: "Decision recorded" },
   );
 export const useAdminReturnMessage = () =>
-  useCommerceMutation(({ id, text }: { id: string; text: string }) =>
-    request<AdminReturnDetail>(
-      `/admin/returns/${id}/messages`,
-      json("POST", { text }),
-    ),
+  useCommerceMutation(
+    ({ id, text }: { id: string; text: string }) =>
+      request<AdminReturnDetail>(
+        `/admin/returns/${id}/messages`,
+        json("POST", { text }),
+      ),
+    { message: "Message sent" },
   );

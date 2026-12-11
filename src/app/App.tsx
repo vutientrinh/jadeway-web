@@ -131,8 +131,17 @@ const BackOfficeHome = lazy(
 const EventMonitor = lazy(() => import("../features/events/EventMonitor"));
 const queryClient = new QueryClient({
   mutationCache: new MutationCache({
-    onSuccess: (_data, _variables, _context, mutation) => {
-      if (!mutation.meta?.suppressSuccessToast) toast.success("Changes saved");
+    onSuccess: (_data, variables, _context, mutation) => {
+      if (mutation.meta?.suppressSuccessToast) return;
+      // `meta.successMessage` names the action ("Order placed"); it may depend on the input.
+      const message = mutation.meta?.successMessage;
+      toast.success(
+        typeof message === "function"
+          ? String(message(variables))
+          : typeof message === "string"
+            ? message
+            : "Changes saved",
+      );
     },
     onError: () => toast.error("Could not save changes"),
   }),
@@ -359,6 +368,42 @@ function GuardAny() {
   if (loading) return <RouteFallback label="Restoring session" />;
   return user ? <Outlet /> : <Navigate to="/login" replace />;
 }
+/**
+ * A toast belongs to the page it was raised on: when the route changes, toasts that have been on
+ * screen for a while are dismissed. A toast raised right before the navigation (e.g. "Order placed"
+ * followed by a redirect to the success page) is kept so the message is not lost.
+ */
+function ToastRouteReset() {
+  const { pathname } = useLocation();
+  const firstSeen = useRef(new Map<string | number, number>());
+  useEffect(() => {
+    const stamp = () => {
+      const now = Date.now();
+      const live = new Set<string | number>();
+      for (const item of toast.getToasts()) {
+        live.add(item.id);
+        if (!firstSeen.current.has(item.id))
+          firstSeen.current.set(item.id, now);
+      }
+      for (const id of [...firstSeen.current.keys()])
+        if (!live.has(id)) firstSeen.current.delete(id);
+    };
+    const timer = window.setInterval(stamp, 200);
+    return () => window.clearInterval(timer);
+  }, []);
+  const previous = useRef(pathname);
+  useEffect(() => {
+    if (previous.current === pathname) return;
+    previous.current = pathname;
+    const now = Date.now();
+    for (const item of toast.getToasts()) {
+      const seen = firstSeen.current.get(item.id);
+      // Not stamped yet = raised within the last poll interval, so it is fresh.
+      if (seen !== undefined && now - seen > 800) toast.dismiss(item.id);
+    }
+  }, [pathname]);
+  return null;
+}
 function OfflineNotice() {
   const [offline, setOffline] = useState(() => !navigator.onLine);
   useEffect(() => {
@@ -572,8 +617,14 @@ export function App() {
             </Suspense>
           </ErrorBoundary>
           <OfflineNotice />
-          <Toaster />
-          {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
+          <Toaster duration={3500} />
+          <ToastRouteReset />
+          {import.meta.env.DEV && (
+            <ReactQueryDevtools
+              initialIsOpen={false}
+              buttonPosition="bottom-left"
+            />
+          )}
         </AuthProvider>
       </QueryClientProvider>
     </MotionConfig>

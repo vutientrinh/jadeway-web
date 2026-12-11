@@ -280,11 +280,16 @@ export function resetBanking() {
 }
 export type WalletChargeResult = { ok: true } | { ok: false; reason: string };
 
+/** Spendable wallet balance (whole VND string) for a shopper, from the ledger. */
+export function walletAvailable(userId: string): string {
+  return balance(get(), userId).toFixed();
+}
+
 /** Charge a shopper wallet into marketplace escrow once per payment intent. */
 export function chargeWalletToEscrow(
   userId: string,
   value: string,
-  refs: { intentId: string; parentOrderId: string },
+  refs: { intentId: string; parentOrderId: string; orderNumber?: string },
 ): WalletChargeResult {
   const db = get();
   const reference = `COMMERCE-PAYMENT:${refs.intentId}`;
@@ -324,8 +329,8 @@ export function chargeWalletToEscrow(
     "PAYMENT",
     "OUT",
     value,
-    reference,
-    `Marketplace order ${refs.parentOrderId}`,
+    refs.orderNumber ?? reference,
+    `Marketplace order ${refs.orderNumber ?? refs.parentOrderId}`,
     journal.id,
   );
   save();
@@ -1595,6 +1600,7 @@ export const bankingHandlers = [
       availableBalance: b,
       kycTier: u.kycTier,
       limits: limits(db, u),
+      topUpTtlMinutes: db.settings.topUpTtlMinutes,
     });
   }),
   http.get(`${API}/wallets/me/transactions`, ({ request }) => {

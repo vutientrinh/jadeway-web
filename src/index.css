@@ -468,3 +468,11 @@ body {
     animation-name: fade-in;
   }
 }
+
+/* Dev only: the React Query devtools launcher sits in the bottom-left corner and is hidden on narrow
+   screens, where it would cover the tab bar and the page's own bottom actions. */
+@media (max-width: 1023px) {
+  .tsqd-parent-container .tsqd-open-btn-container {
+    display: none;
+  }
+}

@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { Page } from "../../components/layout/Page";
 import { Illustration } from "../../components/brand/Illustration";
 import { pageTitle } from "../../config/brand";
+import { NotFoundShortcuts } from "../storefront/components/InfoCards";
 
 function useTitle(title: string) {
   useEffect(() => {
@@ -102,6 +103,7 @@ export function ShopperNotFound() {
       >
         Back to shop
       </Link>
+      <NotFoundShortcuts />
     </Page>
   );
 }

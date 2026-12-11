@@ -103,6 +103,7 @@ export interface ProductDetail extends ProductSummary {
   reviews?: ProductReview[];
   ratingBreakdown?: RatingBreakdown;
   shippingEstimate?: ProductShippingEstimate;
+  returnWindowDays?: number;
   shippingDimensions?: { lengthCm: number; widthCm: number; heightCm: number };
 }
 export type SellerOrderStatus =
@@ -160,6 +161,8 @@ export interface CatalogHome {
   deals: ProductSummary[];
   recommended: ProductSummary[];
   categories: Category[];
+  /** Days a shopper can return a delivered order (shopper-readable, for info cards). */
+  returnWindowDays?: number;
 }
 export interface Campaign {
   id: string;

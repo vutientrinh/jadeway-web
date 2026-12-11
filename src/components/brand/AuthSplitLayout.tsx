@@ -1,4 +1,10 @@
-import { CircleCheck, Package, WalletCards } from "lucide-react";
+import {
+  CircleCheck,
+  Package,
+  ShieldCheck,
+  Smartphone,
+  WalletCards,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { brand } from "../../config/brand";
@@ -26,7 +32,7 @@ const copy: Record<
   staff: {
     home: "/admin/login",
     headline: `${brand.name} back office`,
-    body: "Orders, wallets, payouts and the ledger in one place.",
+    body: "Orders, wallets, returns and the ledger in one place.",
   },
 };
 
@@ -99,7 +105,10 @@ export function AuthSplitLayout({
           >
             <Logo inverted />
           </Link>
-          <p className="hidden text-sm sm:block lg:hidden">{c.headline}</p>
+          <div className="hidden max-w-[34ch] text-right sm:block lg:hidden">
+            <p className="text-sm font-semibold">{c.headline}</p>
+            <p className="mt-0.5 text-xs opacity-90">{c.body}</p>
+          </div>
           <div className="hidden w-full space-y-10 lg:block lg:self-center">
             <div className="max-w-[24ch] space-y-3">
               <p className="text-h1 font-bold tracking-[-0.015em]">
@@ -118,7 +127,27 @@ export function AuthSplitLayout({
         <div className="absolute right-[clamp(16px,4vw,48px)] top-2 z-10">
           <ThemeSwitch />
         </div>
-        <Page width="narrow">{children}</Page>
+        <Page width="narrow">
+          {children}
+          {audience === "shopper" && (
+            <ul className="mx-auto mt-8 max-w-[440px] space-y-3 border-t border-border pt-6 text-sm text-muted-foreground">
+              {[
+                [ShieldCheck, "Payments held in escrow until delivery"],
+                [WalletCards, "One wallet for every store"],
+                [Smartphone, "Codes sent to your phone"],
+              ].map(([Icon, text]) => (
+                <li key={text as string} className="flex items-center gap-3">
+                  <Icon
+                    size={18}
+                    aria-hidden="true"
+                    className="shrink-0 text-primary"
+                  />
+                  {text as string}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Page>
       </main>
     </div>
   );

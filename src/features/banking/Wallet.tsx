@@ -5,11 +5,20 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   BanknoteArrowDown,
+  CircleCheck,
   Eye,
   EyeOff,
   FileText,
+  Gauge,
+  Info,
+  KeyRound,
+  Landmark,
   QrCode as QrCodeIcon,
+  ScanLine,
   Send as SendIcon,
+  Share2,
+  ShieldCheck,
+  Users,
   WalletCards,
 } from "lucide-react";
 import {
@@ -19,6 +28,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { Button } from "../../components/ui/button";
+import { InfoCard, InfoLine, WithAside } from "../../components/InfoCard";
 import { Illustration } from "../../components/brand/Illustration";
 import { ErrorState, Money, StatusBadge } from "../../components/shared";
 import { ApiError, request } from "./client";
@@ -39,6 +49,12 @@ import { OtpChallenge } from "./OtpChallenge";
 import { useAuth } from "./AuthContext";
 import { useBalanceVisibility } from "./useBalanceVisibility";
 const getWallet = () => request<Wallet>("/wallets/me");
+/** Monthly outflow limit minus what is already used (whole VND strings, no floats). */
+function monthlyLeft(wallet: Wallet) {
+  return new Big(wallet.limits.monthlyOutflow)
+    .minus(wallet.limits.monthlyOutflowUsed)
+    .toFixed();
+}
 const getTransactions = (query = "") =>
   request<Page<Transaction>>(`/wallets/me/transactions${query}`);
 function AmountInput({
@@ -366,6 +382,7 @@ export function WalletHome() {
   );
 }
 export function TopUpForm() {
+  const wallet = useQuery({ queryKey: ["wallet", "me"], queryFn: getWallet });
   const [amount, setAmount] = useState(""),
     [error, setError] = useState(""),
     key = useRef(crypto.randomUUID()),
@@ -385,38 +402,91 @@ export function TopUpForm() {
     }
   }
   return (
-    <div className="max-w-xl">
+    <div>
       <h1 className="text-h2 font-semibold">Top up</h1>
       <p className="mt-2 text-muted-foreground">VietQR · Fee 0 ₫</p>
-      <form onSubmit={(e) => void submit(e)} className="mt-6 space-y-4">
-        <AmountInput
-          value={amount}
-          onChange={(v) => {
-            setAmount(v);
-            key.current = crypto.randomUUID();
-          }}
-        />
-        <div className="flex flex-wrap gap-2">
-          {["100000", "200000", "500000"].map((v) => (
-            <Button
-              variant="secondary"
-              key={v}
-              onClick={() => {
-                setAmount(v);
-                key.current = crypto.randomUUID();
-              }}
-            >
-              <Money amount={v} />
-            </Button>
-          ))}
-        </div>
-        {error && (
-          <p role="alert" className="text-destructive">
-            {error}
-          </p>
-        )}
-        <Button type="submit">Create top-up</Button>
-      </form>
+      <WithAside
+        className="mt-6"
+        aside={
+          <>
+            <InfoCard title="How top-up works">
+              <InfoLine icon={QrCodeIcon}>
+                <strong className="text-foreground">1.</strong> Create a VietQR
+                code.
+              </InfoLine>
+              <InfoLine icon={Landmark}>
+                <strong className="text-foreground">2.</strong> Pay it from any
+                bank app. In this demo, use the Bank simulator.
+              </InfoLine>
+              <InfoLine icon={CircleCheck}>
+                <strong className="text-foreground">3.</strong> Your balance
+                updates as soon as the bank confirms.
+              </InfoLine>
+            </InfoCard>
+            <InfoCard title="Limits">
+              <dl className="space-y-2">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Fee</dt>
+                  <dd className="font-medium">
+                    <Money amount="0" />
+                  </dd>
+                </div>
+                {wallet.data?.topUpTtlMinutes !== undefined && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Code valid for</dt>
+                    <dd className="font-medium">
+                      {wallet.data.topUpTtlMinutes} minutes
+                    </dd>
+                  </div>
+                )}
+                {wallet.data && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">
+                      Monthly limit left
+                    </dt>
+                    <dd className="font-medium">
+                      <Money amount={monthlyLeft(wallet.data)} />
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </InfoCard>
+          </>
+        }
+      >
+        <form
+          onSubmit={(e) => void submit(e)}
+          className="mt-6 max-w-xl space-y-4"
+        >
+          <AmountInput
+            value={amount}
+            onChange={(v) => {
+              setAmount(v);
+              key.current = crypto.randomUUID();
+            }}
+          />
+          <div className="flex flex-wrap gap-2">
+            {["100000", "200000", "500000"].map((v) => (
+              <Button
+                variant="secondary"
+                key={v}
+                onClick={() => {
+                  setAmount(v);
+                  key.current = crypto.randomUUID();
+                }}
+              >
+                <Money amount={v} />
+              </Button>
+            ))}
+          </div>
+          {error && (
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+          )}
+          <Button type="submit">Create top-up</Button>
+        </form>
+      </WithAside>
     </div>
   );
 }
@@ -834,7 +904,27 @@ export function MyQr() {
     ? `https://demo.local/pay?${new URLSearchParams({ to: q.data.payload.replace("PAYMENT:", ""), ...(amount ? { amount } : {}), ...(note.trim() ? { note: note.trim() } : {}) })}`
     : "";
   return (
-    <div>
+    <WithAside
+      aside={
+        <InfoCard title="How to use your QR">
+          <InfoLine icon={ScanLine}>
+            Anyone with a Jadeway wallet can scan this to pay you.
+          </InfoLine>
+          <InfoLine icon={QrCodeIcon}>
+            Set an amount to make a code for that amount only.
+          </InfoLine>
+          <InfoLine icon={Share2}>
+            Share the link instead of the picture: Copy payment link.
+          </InfoLine>
+          {q.data?.maskedName && (
+            <InfoLine icon={Info}>
+              Others see your name as{" "}
+              <strong className="text-foreground">{q.data.maskedName}</strong>.
+            </InfoLine>
+          )}
+        </InfoCard>
+      }
+    >
       <h1 className="text-h2 font-semibold">My QR</h1>
       {q.isLoading ? (
         <p>Loading…</p>
@@ -880,7 +970,7 @@ export function MyQr() {
           )}
         </>
       )}
-    </div>
+    </WithAside>
   );
 }
 export function Send() {
@@ -961,7 +1051,28 @@ export function Send() {
     }
   }
   return (
-    <div className="max-w-xl">
+    <WithAside
+      aside={
+        <InfoCard title="Before you send">
+          <InfoLine icon={ShieldCheck}>
+            Check the name before you send. Transfers cannot be undone.
+          </InfoLine>
+          {wallet.data && (
+            <InfoLine icon={Gauge}>
+              You can send up to{" "}
+              <Money amount={wallet.data.limits.perTransaction} /> at once,{" "}
+              <Money amount={monthlyLeft(wallet.data)} /> left this month.
+            </InfoLine>
+          )}
+          {wallet.data?.otpThreshold && (
+            <InfoLine icon={KeyRound}>
+              Amounts over <Money amount={wallet.data.otpThreshold} /> need a
+              code.
+            </InfoLine>
+          )}
+        </InfoCard>
+      }
+    >
       <h1 className="text-h2 font-semibold">Send money</h1>
       <ol
         aria-label="Transfer progress"
@@ -997,28 +1108,37 @@ export function Send() {
                 retry={() => void contacts.refetch()}
               />
             ) : contacts.data?.length ? (
-              <ul className="mt-2 divide-y divide-border">
+              <ul className="mt-3 flex flex-wrap gap-2">
                 {contacts.data.map((c) => (
                   <li key={c.userId}>
                     <Button
-                      variant="ghost"
-                      className="h-auto min-h-12 w-full justify-between gap-3 py-2 text-left font-normal"
+                      variant="secondary"
+                      className="h-auto min-h-12 gap-3 rounded-full py-1.5 pl-1.5 pr-4 text-left font-normal"
                       onClick={() => {
                         key.current = crypto.randomUUID();
                         setRecipient(c);
                         setStep(2);
                       }}
                     >
-                      <span className="font-medium">{c.maskedName}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {c.maskedPhone}
+                      <span
+                        aria-hidden="true"
+                        className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary"
+                      >
+                        {c.maskedName.trim().charAt(0).toUpperCase()}
+                      </span>
+                      <span className="flex flex-col leading-tight">
+                        <span className="font-medium">{c.maskedName}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {c.maskedPhone}
+                        </span>
                       </span>
                     </Button>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                <Users size={18} aria-hidden="true" />
                 Your recent recipients will appear here after a transfer.
               </p>
             )}
@@ -1161,6 +1281,6 @@ export function Send() {
           {error}
         </p>
       )}
-    </div>
+    </WithAside>
   );
 }

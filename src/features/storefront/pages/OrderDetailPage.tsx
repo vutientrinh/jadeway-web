@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CalendarCheck } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "../../../components/ui/button";
@@ -217,12 +217,26 @@ export default function OrderDetailPage() {
         <StatusBadge status={o.status} />
       </header>
       {o.status === "DELIVERED" && o.receivedConfirmedAt && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Received. Completes on{" "}
-          <time dateTime={o.completesAt}>
-            {formatOrderDate(o.completesAt ?? o.receivedConfirmedAt)}
-          </time>
-        </p>
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-lg border border-border bg-card p-4 text-sm"
+        >
+          <CalendarCheck
+            size={20}
+            aria-hidden="true"
+            className="mt-0.5 shrink-0 text-success"
+          />
+          <div className="space-y-0.5">
+            <p className="font-medium">Received</p>
+            <p className="text-muted-foreground">
+              Order completes on{" "}
+              <time dateTime={o.completesAt} className="text-foreground">
+                {formatOrderDate(o.completesAt ?? o.receivedConfirmedAt)}
+              </time>
+              , when the return window ends.
+            </p>
+          </div>
+        </div>
       )}
       {import.meta.env.DEV && o.status === "DELIVERED" && <CompleteDueTool />}
 

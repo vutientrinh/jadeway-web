@@ -58,6 +58,33 @@ function tabIsActive(to: string, pathname: string) {
   return pathname === to || pathname.startsWith(`${to}/`);
 }
 
+/** Tab title for a storefront / wallet path; the more specific pages come first. */
+const shopperTitles: [RegExp, string][] = [
+  [/^\/$/, "Shop"],
+  [/^\/cart$/, "Cart"],
+  [/^\/checkout$/, "Checkout"],
+  [/^\/me\/orders\/[^/]+/, "Order details"],
+  [/^\/me\/orders/, "Orders"],
+  [/^\/me$/, "Account"],
+  [/^\/me\/profile/, "Profile"],
+  [/^\/me\/addresses/, "Addresses"],
+  [/^\/me\/verify/, "Verification"],
+  [/^\/wallet\/top-up\/[^/]+/, "Top-up status"],
+  [/^\/wallet\/top-up/, "Top up"],
+  [/^\/wallet\/statement/, "Statement"],
+  [/^\/wallet\/send/, "Send money"],
+  [/^\/wallet\/tx\/[^/]+/, "Transaction"],
+  [/^\/wallet\/receipt\/[^/]+/, "Receipt"],
+  [/^\/wallet\/qr/, "My QR"],
+  [/^\/wallet/, "Wallet"],
+  [/^\/shop\//, "Shop"],
+  [/^\/c\//, "Category"],
+  [/^\/search$/, "Search"],
+];
+function shopperTitle(pathname: string) {
+  return shopperTitles.find(([pattern]) => pattern.test(pathname))?.[1];
+}
+
 function exactCurrent(to: string, pathname: string) {
   return pathname === to ? "page" : undefined;
 }
@@ -104,29 +131,9 @@ export default function ShopperShell({
     pathname.startsWith("/pay/");
 
   useEffect(() => {
-    const title =
-      pathname === "/"
-        ? "Shop"
-        : pathname === "/cart"
-          ? "Cart"
-          : pathname === "/checkout"
-            ? "Checkout"
-            : pathname.startsWith("/me/orders")
-              ? "Orders"
-              : pathname === "/me"
-                ? "Account"
-                : pathname.startsWith("/wallet")
-                  ? "Wallet"
-                  : pathname.startsWith("/shop/")
-                    ? "Shop"
-                    : pathname.startsWith("/c/")
-                      ? "Category"
-                      : pathname === "/search"
-                        ? "Search"
-                        : undefined;
     // The product page names itself with the product, once it has loaded.
     if (pathname.startsWith("/p/")) return;
-    document.title = pageTitle(title);
+    document.title = pageTitle(shopperTitle(pathname));
   }, [pathname]);
 
   const cart = useQuery({
@@ -207,11 +214,12 @@ export default function ShopperShell({
     ? "[--tabbar-h:56px] md:[--tabbar-h:0px]"
     : "[--tabbar-h:0px]";
   const mainWidth =
-    pathname === "/me" || pathname === "/wallet"
+    pathname === "/me" ||
+    pathname === "/wallet" ||
+    /^\/me\/(profile|addresses|verify)/.test(pathname) ||
+    /^\/wallet\/(send|top-up|qr)$/.test(pathname)
       ? "content"
-      : pathname === "/me/verify" || /\/(send|top-up)$/.test(pathname)
-        ? "narrow"
-        : "wide";
+      : "wide";
 
   return (
     <div className={`min-h-screen ${tabbarVar}`}>
@@ -523,7 +531,9 @@ export default function ShopperShell({
               : ""
           }
         >
-          {pathname === "/me" || pathname.startsWith("/wallet") ? (
+          {pathname === "/me" ||
+          pathname.startsWith("/wallet") ||
+          /^\/me\/(profile|addresses|verify)/.test(pathname) ? (
             <Page width={mainWidth}>{children ?? <Outlet />}</Page>
           ) : (
             (children ?? <Outlet />)

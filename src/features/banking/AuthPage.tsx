@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
 import { Field } from "../../components/ui/field";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AuthSplitLayout } from "../../components/brand/AuthSplitLayout";
 import { Button } from "../../components/ui/button";
 import { request } from "./client";
@@ -186,6 +186,28 @@ export default function AuthPage({
       setBusy(false);
     }
   }
+  // Already signed in: the sign-in page has nothing to do, so go to that account's own home.
+  if (mode === "login" && auth.user) {
+    const roles = auth.user.roles;
+    const from = state?.from ?? "";
+    const target = roles.some((r) =>
+      ["ADMIN", "FINANCE", "SUPPORT"].includes(r),
+    )
+      ? from.startsWith("/admin/")
+        ? from
+        : "/admin"
+      : roles.some((r) => r.startsWith("SELLER_"))
+        ? from.startsWith("/seller/")
+          ? from
+          : "/seller"
+        : from.startsWith("/") &&
+            !from.startsWith("//") &&
+            !from.startsWith("/admin") &&
+            !from.startsWith("/seller")
+          ? from
+          : "/";
+    return <Navigate to={target} replace />;
+  }
   const title = seller
     ? mode === "verify"
       ? "Verify seller sign-in"
@@ -217,7 +239,9 @@ export default function AuthPage({
                 required
                 name="login"
                 fieldSize="lg"
-                autoComplete="username"
+                // The shopper, seller and staff forms share one origin, so a saved credential of
+                // another role would be filled in here; keep the browser from doing that.
+                autoComplete="off"
               />
             </Field>
           )}
@@ -247,9 +271,7 @@ export default function AuthPage({
                   // Uncontrolled: a browser-autofilled value reaches the DOM without a React
                   // change event, and a controlled `value=""` would hide it from the form.
                   onChange={(e) => setPassword(e.target.value)}
-                  autoComplete={
-                    mode === "login" ? "current-password" : "new-password"
-                  }
+                  autoComplete="new-password"
                 />
               </Field>
               {mode !== "login" && <PasswordStrength value={password} />}

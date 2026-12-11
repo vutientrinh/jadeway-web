@@ -35,6 +35,10 @@ export interface Wallet {
     monthlyOutflow: string;
     monthlyOutflowUsed: string;
   };
+  /** Minutes a VietQR top-up code stays valid. */
+  topUpTtlMinutes?: number;
+  /** Transfers above this amount need an OTP code (whole VND). Shown only when the API sends it. */
+  otpThreshold?: string;
 }
 export interface Recipient {
   userId: string;

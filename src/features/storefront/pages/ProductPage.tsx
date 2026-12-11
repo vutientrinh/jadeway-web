@@ -14,6 +14,7 @@ import {
 import type { ProductDetail } from "../../commerce/types";
 import { CategoryBreadcrumb } from "../components/CategoryBreadcrumb";
 import { DealsCarousel } from "../components/DealsCarousel";
+import { DeliveryReturnsCard } from "../components/InfoCards";
 import { ImageGallery } from "../components/ImageGallery";
 import { PriceTag } from "../components/PriceTag";
 import { ProductReviews } from "../components/ProductReviews";
@@ -197,13 +198,20 @@ function ProductView({ product }: { product: ProductDetail }) {
           <SellerCard seller={product.seller} />
         </div>
       </div>
-      <AboutProduct product={product} />
-      <ProductReviews
-        rating={product.rating}
-        ratingCount={product.ratingCount}
-        breakdown={product.ratingBreakdown}
-        reviews={product.reviews}
-      />
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div className="min-w-0 space-y-8">
+          <AboutProduct product={product} />
+          <ProductReviews
+            rating={product.rating}
+            ratingCount={product.ratingCount}
+            breakdown={product.ratingBreakdown}
+            reviews={product.reviews}
+          />
+        </div>
+        <div className="lg:sticky lg:top-4">
+          <DeliveryReturnsCard product={product} />
+        </div>
+      </div>
       <MoreFromShop product={product} />
     </article>
   );

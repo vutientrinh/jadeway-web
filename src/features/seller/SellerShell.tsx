@@ -33,9 +33,15 @@ const links = [
   { to: "/seller/returns", label: "Returns", Icon: RotateCcw },
   { to: "/seller/settings", label: "Settings", Icon: Settings },
 ];
+/** Pages without a sidebar link that still get their own tab title (longest prefix wins). */
+const titleLinks = [
+  ...links,
+  { to: "/seller/products/new", label: "New product" },
+  { to: "/seller/onboarding", label: "Onboarding" },
+];
 export function SellerShell() {
   const { pathname } = useLocation();
-  useAreaTitle("Seller Center", links);
+  useAreaTitle("Seller Center", titleLinks);
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const settings = useSellerSettings();
