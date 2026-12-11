@@ -14,7 +14,7 @@ export interface PaymentPort {
   charge(
     userId: string,
     amount: string,
-    refs: { intentId: string; parentOrderId: string },
+    refs: { intentId: string; parentOrderId: string; orderNumber?: string },
   ): Promise<ChargeResult>;
   /** Escrow back to the shopper wallet (Dr 2030 / Cr 2010). */
   refund(
@@ -29,8 +29,8 @@ type LedgerRefund = (
   refs: RefundRefs,
 ) => RefundResult;
 export const paymentPort: PaymentPort = {
-  async available() {
-    return "10000000";
+  async available(userId) {
+    return banking.walletAvailable(userId);
   },
   async charge(userId, amount, refs) {
     return chargeWalletToEscrow(userId, amount, refs);

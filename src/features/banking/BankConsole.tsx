@@ -5,7 +5,12 @@ import { Select } from "../../components/ui/select";
 import { Input } from "../../components/ui/input";
 import { Field } from "../../components/ui/field";
 import { useRef, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { CircleCheck, CircleX, Landmark } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import {
@@ -15,6 +20,7 @@ import {
   StatusBadge,
 } from "../../components/shared";
 import { request } from "./client";
+import type { Page, TopUp, Transaction } from "./types";
 
 type BankAccount = {
   id: string;
@@ -52,6 +58,76 @@ function AmountField({
         trailing="₫"
       />
     </Field>
+  );
+}
+
+/**
+ * The signed-in shopper's pending top-ups (reference, amount, expiry) to pick from, so the payer
+ * does not copy a reference by hand. Shows nothing when there is none or nobody is signed in.
+ */
+function PendingTopUps({
+  selected,
+  onPick,
+}: {
+  selected: string;
+  onPick: (topUp: TopUp) => void;
+}) {
+  const [now] = useState(() => Date.now());
+  const list = useQuery({
+    queryKey: ["bank-sim", "pending-top-ups"],
+    queryFn: () =>
+      request<Page<Transaction>>(
+        "/wallets/me/transactions?type=TOP_UP&size=50",
+      ),
+    retry: false,
+  });
+  const pending = (list.data?.content ?? []).filter(
+    (item) => item.type === "TOP_UP" && item.status === "PENDING",
+  );
+  const details = useQueries({
+    queries: pending.map((item) => ({
+      queryKey: ["topup", item.id],
+      queryFn: () => request<TopUp>(`/top-ups/${item.id}`),
+    })),
+  });
+  const topUps = details
+    .map((detail) => detail.data)
+    .filter((topUp): topUp is TopUp => topUp?.status === "PENDING");
+  if (!topUps.length) return null;
+  return (
+    <fieldset className="text-sm sm:col-span-2">
+      <legend className="mb-2 font-medium">Pending top-ups</legend>
+      <ul className="divide-y divide-border rounded-md border border-border">
+        {topUps.map((topUp) => {
+          const expired = Date.parse(topUp.expiresAt) <= now;
+          return (
+            <li key={topUp.id}>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={expired}
+                aria-pressed={selected === topUp.reference}
+                onClick={() => onPick(topUp)}
+                className="h-auto min-h-11 w-full justify-between flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring disabled:opacity-60 aria-pressed:bg-muted"
+              >
+                <span className="font-mono">{topUp.reference}</span>
+                <span className="flex items-center gap-4">
+                  <Money amount={topUp.amount} />
+                  <span className="text-muted-foreground">
+                    {expired
+                      ? "Expired"
+                      : `Expires ${new Date(topUp.expiresAt).toLocaleTimeString(
+                          [],
+                          { hour: "2-digit", minute: "2-digit" },
+                        )}`}
+                  </span>
+                </span>
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
   );
 }
 
@@ -93,6 +169,7 @@ export default function BankConsole({
     enabled: page === "accounts",
   });
   const create = useMutation({
+    meta: { successMessage: "Bank account created" },
     mutationFn: (owner: string) =>
       request<BankAccount>("/bank-sim/accounts", {
         method: "POST",
@@ -106,6 +183,7 @@ export default function BankConsole({
     onError: (e: Error) => setError(e.message),
   });
   const deposit = useMutation({
+    meta: { successMessage: "Cash deposit added" },
     mutationFn: ({
       id,
       value,
@@ -130,6 +208,7 @@ export default function BankConsole({
     onError: (e: Error) => setError(e.message),
   });
   const makeTransfer = useMutation({
+    meta: { successMessage: "Bank transfer sent" },
     mutationFn: () =>
       request<TransferResult>("/bank-sim/transfers", {
         method: "POST",
@@ -156,6 +235,7 @@ export default function BankConsole({
     onError: (e: Error) => setError(e.message),
   });
   const saveConfig = useMutation({
+    meta: { successMessage: "Failure settings saved" },
     mutationFn: (nextConfig: FailureConfig) =>
       request<FailureConfig>("/bank-sim/failure-config", {
         method: "PUT",
@@ -387,6 +467,16 @@ export default function BankConsole({
                   />
                 </div>
               </fieldset>
+              {destinationType === "reference" && (
+                <PendingTopUps
+                  selected={destination.trim()}
+                  onPick={(topUp) => {
+                    setDestination(topUp.reference);
+                    setAmount(topUp.amount);
+                    key.current = crypto.randomUUID();
+                  }}
+                />
+              )}
               <Field
                 className="sm:col-span-2"
                 label={
@@ -396,7 +486,7 @@ export default function BankConsole({
                 }
                 hint={
                   destinationType === "reference"
-                    ? "Copy this from the shopper’s pending top-up screen."
+                    ? "Pick a pending top-up above, or paste the reference from the top-up screen."
                     : undefined
                 }
               >

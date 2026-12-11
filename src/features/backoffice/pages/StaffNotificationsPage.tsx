@@ -34,7 +34,7 @@ export default function StaffNotificationsPage() {
     rows.length === 0 ? null : (
       <section aria-label={label} className="mt-6">
         <h2 className="text-sm font-semibold text-muted-foreground">{label}</h2>
-        <ul className="mt-2 divide-y divide-border rounded-lg border border-border">
+        <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border">
           {rows.map((item) => (
             <li key={item.id}>
               <Link
@@ -42,7 +42,7 @@ export default function StaffNotificationsPage() {
                 onClick={() => {
                   if (!item.readAt) markRead.mutate({ ids: [item.id] });
                 }}
-                className={`flex min-h-14 items-start gap-3 p-3 focus-visible:outline-2 focus-visible:outline-ring ${item.readAt ? "hover:bg-muted" : "bg-primary-soft hover:bg-primary/15"}`}
+                className={`flex min-h-14 items-start gap-3 p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${item.readAt ? "hover:bg-muted" : "bg-primary-soft hover:bg-primary/15"}`}
               >
                 <UnreadDot unread={!item.readAt} />
                 <span className="min-w-0 flex-1">

@@ -6,6 +6,7 @@ import type { CatalogHome } from "../../commerce/types";
 import { CategoryStrip } from "../components/CategoryStrip";
 import { DealsCarousel } from "../components/DealsCarousel";
 import { HeroCarousel, HeroSkeleton } from "../components/HeroCarousel";
+import { HomeInfoStrip, PopularStores } from "../components/InfoCards";
 import { PriceTag } from "../components/PriceTag";
 import { ProductGrid } from "../components/ProductGrid";
 import { ProductGridSkeleton } from "../components/States";
@@ -107,6 +108,9 @@ export default function HomePage() {
               <DealsCarousel products={home.data.deals} label="Deals" />
             </section>
           )}
+          <PopularStores
+            products={[...home.data.deals, ...home.data.recommended]}
+          />
           {recommended.length > 0 && (
             <section aria-labelledby="recommended-title">
               <h2 id="recommended-title" className={`mb-3 ${type.h3}`}>
@@ -118,6 +122,7 @@ export default function HomePage() {
               />
             </section>
           )}
+          <HomeInfoStrip returnWindowDays={home.data.returnWindowDays} />
         </>
       )}
     </div>

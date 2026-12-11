@@ -15,6 +15,7 @@ import {
 import type { CartItem } from "../../commerce/types";
 import { CartSellerGroup, type CartLine } from "../components/CartSellerGroup";
 import { CartBar, CartSummary } from "../components/CartSummary";
+import { CartTrust } from "../components/InfoCards";
 import { ProductGrid } from "../components/ProductGrid";
 import { EmptyCart, ListSkeleton } from "../components/States";
 import { errorMessage, useMinWidth } from "../hooks";
@@ -61,6 +62,7 @@ const continueLink =
 /** W-15 Cart: grouped by seller, select, quantity, price/stock warnings, checkout selected. */
 export default function CartPage() {
   const cart = useCart();
+  const home = useCatalogHome();
   const update = useUpdateCartItem();
   const remove = useDeleteCartItem();
   const [busy, setBusy] = useState<string[]>([]);
@@ -202,6 +204,7 @@ export default function CartPage() {
               action={action}
               footnote={footnote}
             />
+            <CartTrust returnWindowDays={home.data?.returnWindowDays} />
           </div>
         ) : (
           <CartBar

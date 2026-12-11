@@ -221,12 +221,8 @@ function expire() {
       shipped &&
       Date.parse(shipped.at) + 20000 <= Date.now()
     ) {
+      // The DELIVERED status entry in the timeline is the single "Delivered" record.
       transition(order, "DELIVERED");
-      order.shipment?.events.push({
-        status: "DELIVERED",
-        at: now(),
-        location: "Destination",
-      });
       changed = true;
     }
   }
@@ -554,6 +550,7 @@ export const commerceHandlers = [
       deals: products.filter((p) => p.compareAtPrice).slice(0, 8),
       recommended: products.slice(0, 12),
       categories: db.categories,
+      returnWindowDays: RETURN_WINDOW_DAYS,
     });
   }),
   http.get(path("/catalog/products"), ({ request }) => {
@@ -606,7 +603,10 @@ export const commerceHandlers = [
       (p) => p.slug === params.slug && p.status === "LIVE",
     );
     return product
-      ? HttpResponse.json(catalogProduct(product))
+      ? HttpResponse.json({
+          ...catalogProduct(product),
+          returnWindowDays: RETURN_WINDOW_DAYS,
+        })
       : bad(404, "Product not found");
   }),
   http.get(path("/catalog/sellers/:slug"), ({ params }) => {
@@ -878,6 +878,7 @@ export const commerceHandlers = [
         {
           intentId: intent.id,
           parentOrderId,
+          orderNumber,
         },
       );
       settle(
@@ -941,6 +942,7 @@ export const commerceHandlers = [
         {
           intentId: intent.id,
           parentOrderId: order.parentOrderId,
+          orderNumber: intent.orderNumber,
         },
       );
       settle(
@@ -1070,6 +1072,7 @@ export const commerceHandlers = [
               belongs(request, o) &&
               (!tab || shopperTabs[tab]?.includes(o.status)),
           )
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
           .map(shopperView),
         u,
       ),
@@ -1150,6 +1153,7 @@ export const commerceHandlers = [
       const result = await paymentPort.charge(owner(request).id, amount, {
         intentId: intent.id,
         parentOrderId: intent.parentOrderId,
+        orderNumber: intent.orderNumber,
       });
       settle(
         intent,

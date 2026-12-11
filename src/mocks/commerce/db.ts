@@ -186,6 +186,8 @@ const lifecycle: Record<
     "DELIVERY_FAILED",
   ],
 };
+/** Same fee a new checkout charges for the default Standard option. */
+const SEED_SHIPPING_FEE = "25000";
 function timelineFor(
   status: SellerOrderDetail["status"],
   index: number,
@@ -460,7 +462,7 @@ export function seed(): DB {
           orderNumber: parentNumber,
           method: "VIETQR",
           status: paymentStatus,
-          amount: variant.price,
+          amount: new Big(variant.price).plus(SEED_SHIPPING_FEE).toFixed(0),
           expiresAt: new Date(Date.parse(createdAt) + 900000).toISOString(),
           ...(paymentStatus === "FAILED"
             ? { failureReason: "The bank declined the transfer" }
@@ -485,7 +487,7 @@ export function seed(): DB {
             },
           ],
           itemCount: 1,
-          total: variant.price,
+          total: new Big(variant.price).plus(SEED_SHIPPING_FEE).toFixed(0),
           createdAt,
           actions:
             status === "PENDING_PAYMENT"
@@ -512,7 +514,7 @@ export function seed(): DB {
             phone: `090000000${shopper + 1}`,
             address: "Ho Chi Minh City",
           },
-          shippingFee: "0",
+          shippingFee: SEED_SHIPPING_FEE,
           discount: "0",
           payment: { intentId, method: "VIETQR", status: paymentStatus },
           timeline,
@@ -562,15 +564,6 @@ export function seed(): DB {
                         at: inTransitAt,
                         location: "Regional sorting center",
                       },
-                      ...(deliveredAt
-                        ? [
-                            {
-                              status: "DELIVERED",
-                              at: deliveredAt,
-                              location: "Recipient city",
-                            },
-                          ]
-                        : []),
                       ...(failedAt
                         ? [
                             {

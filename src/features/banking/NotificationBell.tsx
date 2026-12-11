@@ -142,7 +142,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
           You’re all caught up.
         </p>
       ) : (
-        <ul className="mt-2 divide-y divide-border">
+        <ul className="mt-2 space-y-1">
           {items.map((item) => (
             <li key={item.id}>
               <Link
@@ -151,7 +151,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
                   if (!item.readAt) markRead.mutate({ ids: [item.id] });
                   onClose();
                 }}
-                className={`flex min-h-11 items-start gap-2 rounded-sm px-2 py-2 text-sm ${item.readAt ? "hover:bg-muted" : "bg-primary-soft hover:bg-primary/15"}`}
+                className={`flex min-h-11 items-start gap-2 rounded-md px-2 py-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${item.readAt ? "hover:bg-muted" : "bg-primary-soft hover:bg-primary/15"}`}
               >
                 <UnreadDot unread={!item.readAt} />
                 <span className="min-w-0 flex-1">

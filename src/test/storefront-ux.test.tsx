@@ -246,7 +246,7 @@ describe("W-20 order detail (S-10)", () => {
     await user.click(confirm);
     // G12: confirming only records it. The order stays DELIVERED until the daily job runs.
     expect(
-      await screen.findByText(/Received\. Completes on/, undefined, LOAD),
+      await screen.findByText(/Order completes on/, undefined, LOAD),
     ).toBeVisible();
     const confirmed = await api<OrderDetail>(`/me/orders/${delivered!.id}`);
     expect(confirmed.status).toBe("DELIVERED");

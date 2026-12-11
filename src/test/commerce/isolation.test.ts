@@ -114,7 +114,8 @@ describe("commerce isolation and state", () => {
         addressId: "address",
       })
     ).json();
-    expect(quote.walletAvailable).toBe("10000000");
+    // Real ledger balance (this fixture has an empty ledger), no longer a hard-coded 10,000,000.
+    expect(quote.walletAvailable).toBe("0");
     const input = {
       cartItemIds: ids,
       addressId: "address",

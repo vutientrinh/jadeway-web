@@ -111,7 +111,10 @@ describe("return creation", () => {
     expect(created.status).toBe("REQUESTED");
     expect(created.returnNumber).toMatch(/^RET-\d{6}-\d{4}$/);
     expect(created.actions).toEqual(["CANCEL", "MESSAGE"]);
-    expect(created.refundAmount).toBe(deliveredOrder.total);
+    // Items only: the delivery fee stays with the order (same as new checkouts).
+    expect(created.refundAmount).toBe(
+      getDB().orders.find((o) => o.id === deliveredOrder.id)!.money.gross,
+    );
     expect(created.sellerDeadline).toBeTruthy();
     const order = (await (
       await call(`/me/orders/${deliveredOrder.id}`, shopper)

@@ -1297,11 +1297,14 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
             >
               Cancel
             </Button>
-            <SaveStatus
-              className="hidden sm:inline-flex"
-              state={save.isPending ? "saving" : isDirty ? "dirty" : "saved"}
-              savedKey={savedCount}
-            />
+            {/* An untouched new product has nothing saved: say nothing until it is edited. */}
+            {(product || isDirty || savedCount > 0 || save.isPending) && (
+              <SaveStatus
+                className="hidden sm:inline-flex"
+                state={save.isPending ? "saving" : isDirty ? "dirty" : "saved"}
+                savedKey={savedCount}
+              />
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button

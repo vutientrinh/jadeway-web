@@ -22,6 +22,7 @@ import {
   useShopperOrder,
 } from "../../commerce/api";
 import type { ReturnReason, ReturnRefundTo } from "../../commerce/types";
+import { ReturnableOrders } from "../components/InfoCards";
 import { Amount } from "../components/Amount";
 import { PhotoGrid } from "../components/ReturnParts";
 import { REASONS, REASON_LABEL } from "../returns";
@@ -92,12 +93,15 @@ export default function ReturnNewPage() {
 
   if (!orderId)
     return (
-      <StoreNotFound
-        title="Choose an order to return"
-        description="Open a delivered order and select Return items."
-        to="/me/orders?status=DELIVERED"
-        linkLabel="View delivered orders"
-      />
+      <div className="mx-auto max-w-2xl">
+        <StoreNotFound
+          title="Choose an order to return"
+          description="Open a delivered order and select Return items."
+          to="/me/orders?status=DELIVERED"
+          linkLabel="View delivered orders"
+        />
+        <ReturnableOrders />
+      </div>
     );
   if (returnable.isError)
     return returnable.error instanceof ApiError &&
