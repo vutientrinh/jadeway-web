@@ -117,6 +117,47 @@ describe("banking mock", () => {
       ).availableBalance,
     ).toBe("1000000");
   });
+  it("accepts the exact wallet cap and still enforces it at settlement", async () => {
+    const token = await login("0900000001");
+    const create = (amount: string, key: string) =>
+      post("/wallets/me/top-ups", { amount, method: "VIETQR" }, token, key);
+    const over = await create("4000001", "above-cap");
+    expect(over.status).toBe(422);
+    expect(await over.json()).toMatchObject({
+      detail: "This is over your wallet limit. You can add up to 4,000,000 ₫.",
+    });
+    const exact = await create("4000000", "cap");
+    expect(exact.status).toBe(200);
+    const main = (await exact.json()) as { reference: string };
+    const next = (await (await create("1", "below-cap")).json()) as {
+      reference: string;
+    };
+    const [account] = (await (
+      await fetch(url("/bank-sim/accounts"))
+    ).json()) as { id: string }[];
+    for (const [reference, amount] of [
+      [main.reference, "4000000"],
+      [next.reference, "1"],
+    ]) {
+      const transfer = await post(
+        "/bank-sim/transfers",
+        { fromAccountId: account.id, toReference: reference, amount },
+        undefined,
+        reference,
+      );
+      expect(transfer.status).toBe(200);
+    }
+    expect(await (await get("/wallets/me", token)).json()).toMatchObject({
+      ledgerBalance: "5000000",
+      otpThreshold: "2000000",
+    });
+    expect(await (await create("1", "balance-full")).json()).toMatchObject({
+      status: 422,
+      detail: "This is over your wallet limit. You can add up to 0 ₫.",
+    });
+    expect(await (await create("4000000", "cap")).json()).toEqual(main);
+    expect(bankingTrialBalance()).toBe("0");
+  });
   it("credits a bank-confirmed top-up once despite duplicate callbacks", async () => {
     const token = await login("0900000001");
     const top = (await (

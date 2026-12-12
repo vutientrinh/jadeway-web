@@ -4,7 +4,7 @@ import { Radio } from "../../components/ui/radio";
 import { Select } from "../../components/ui/select";
 import { Input } from "../../components/ui/input";
 import { Field } from "../../components/ui/field";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   useMutation,
   useQueries,
@@ -21,6 +21,7 @@ import {
 } from "../../components/shared";
 import { request } from "./client";
 import type { Page, TopUp, Transaction } from "./types";
+import { useAuth } from "./AuthContext";
 
 type BankAccount = {
   id: string;
@@ -61,45 +62,24 @@ function AmountField({
   );
 }
 
-/**
- * The signed-in shopper's pending top-ups (reference, amount, expiry) to pick from, so the payer
- * does not copy a reference by hand. Shows nothing when there is none or nobody is signed in.
- */
 function PendingTopUps({
+  topUps,
+  now,
   selected,
   onPick,
 }: {
+  topUps: TopUp[];
+  now: number;
   selected: string;
   onPick: (topUp: TopUp) => void;
 }) {
-  const [now] = useState(() => Date.now());
-  const list = useQuery({
-    queryKey: ["bank-sim", "pending-top-ups"],
-    queryFn: () =>
-      request<Page<Transaction>>(
-        "/wallets/me/transactions?type=TOP_UP&size=50",
-      ),
-    retry: false,
-  });
-  const pending = (list.data?.content ?? []).filter(
-    (item) => item.type === "TOP_UP" && item.status === "PENDING",
-  );
-  const details = useQueries({
-    queries: pending.map((item) => ({
-      queryKey: ["topup", item.id],
-      queryFn: () => request<TopUp>(`/top-ups/${item.id}`),
-    })),
-  });
-  const topUps = details
-    .map((detail) => detail.data)
-    .filter((topUp): topUp is TopUp => topUp?.status === "PENDING");
-  if (!topUps.length) return null;
   return (
     <fieldset className="text-sm sm:col-span-2">
       <legend className="mb-2 font-medium">Pending top-ups</legend>
       <ul className="divide-y divide-border rounded-md border border-border">
         {topUps.map((topUp) => {
-          const expired = Date.parse(topUp.expiresAt) <= now;
+          const expired =
+            topUp.status === "EXPIRED" || Date.parse(topUp.expiresAt) <= now;
           return (
             <li key={topUp.id}>
               <Button
@@ -137,6 +117,7 @@ export default function BankConsole({
   page: "accounts" | "transfer" | "failures";
 }) {
   const client = useQueryClient();
+  const { user } = useAuth();
   const accounts = useQuery({
     queryKey: ["bank-sim", "accounts"],
     queryFn: () => request<BankAccount[]>("/bank-sim/accounts"),
@@ -150,6 +131,8 @@ export default function BankConsole({
     "reference" | "account"
   >("reference");
   const [destination, setDestination] = useState("");
+  const [pickedTopUp, setPickedTopUp] = useState<TopUp>();
+  const [now, setNow] = useState(() => Date.now());
   const [depositAccount, setDepositAccount] = useState("");
   const [config, setConfig] = useState<FailureConfig>({
     delayMs: 0,
@@ -158,6 +141,66 @@ export default function BankConsole({
   });
   const [configDirty, setConfigDirty] = useState(false);
   const key = useRef(crypto.randomUUID());
+  const showPicker = Boolean(
+    page === "transfer" &&
+    destinationType === "reference" &&
+    user?.roles.includes("SHOPPER"),
+  );
+  const pendingTopUps = useQuery({
+    queryKey: ["bank-sim", "pending-top-ups", user?.id],
+    queryFn: () =>
+      request<Page<Transaction>>(
+        "/wallets/me/transactions?type=TOP_UP&size=50",
+      ),
+    enabled: showPicker,
+    retry: false,
+  });
+  const pending =
+    showPicker && pendingTopUps.isSuccess
+      ? pendingTopUps.data.content.filter(
+          (item) => item.type === "TOP_UP" && item.status === "PENDING",
+        )
+      : [];
+  const details = useQueries({
+    queries: pending.map((item) => ({
+      queryKey: ["topup", item.id],
+      queryFn: () => request<TopUp>(`/top-ups/${item.id}`),
+      retry: false,
+    })),
+  });
+  const topUps = details
+    .map((detail) => detail.data)
+    .filter(
+      (topUp): topUp is TopUp =>
+        topUp?.status === "PENDING" || topUp?.status === "EXPIRED",
+    );
+  const failedDetails = details.filter((detail) => detail.isError);
+  const pickerError = pendingTopUps.isError || failedDetails.length > 0;
+  const pickerLoading =
+    pendingTopUps.isPending || details.some((detail) => detail.isPending);
+  const canPick = topUps.some(
+    (topUp) => topUp.status === "PENDING" && Date.parse(topUp.expiresAt) > now,
+  );
+  const nextExpiry = Math.min(
+    ...topUps
+      .filter((topUp) => topUp.status === "PENDING")
+      .map((topUp) => Date.parse(topUp.expiresAt))
+      .filter((expiresAt) => expiresAt > now),
+    pickedTopUp ? Date.parse(pickedTopUp.expiresAt) : Infinity,
+  );
+  useEffect(() => {
+    if (!Number.isFinite(nextExpiry)) return;
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, nextExpiry - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [nextExpiry, now]);
+  if (pickedTopUp && Date.parse(pickedTopUp.expiresAt) <= now) {
+    setPickedTopUp(undefined);
+    setDestination("");
+    setAmount("");
+  }
   const failureSettings = useQuery({
     queryKey: ["bank-sim", "failure-config"],
     queryFn: () => request<FailureConfig>("/bank-sim/failure-config"),
@@ -424,6 +467,13 @@ export default function BankConsole({
               onSubmit={(event) => {
                 event.preventDefault();
                 setError("");
+                if (
+                  pickedTopUp &&
+                  Date.parse(pickedTopUp.expiresAt) <= Date.now()
+                ) {
+                  setNow(Date.now());
+                  return;
+                }
                 makeTransfer.mutate();
               }}
             >
@@ -462,15 +512,45 @@ export default function BankConsole({
                     checked={destinationType === "account"}
                     onChange={() => {
                       setDestinationType("account");
+                      if (pickedTopUp) {
+                        setPickedTopUp(undefined);
+                        setDestination("");
+                        setAmount("");
+                      }
                       key.current = crypto.randomUUID();
                     }}
                   />
                 </div>
               </fieldset>
-              {destinationType === "reference" && (
+              {showPicker && pickerLoading && (
+                <p
+                  role="status"
+                  className="text-sm text-muted-foreground sm:col-span-2"
+                >
+                  Loading pending top-ups…
+                </p>
+              )}
+              {showPicker && pickerError && (
+                <div className="sm:col-span-2">
+                  <ErrorState
+                    message="Could not load pending top-ups."
+                    retry={() => {
+                      if (pendingTopUps.isError) void pendingTopUps.refetch();
+                      for (const detail of failedDetails) void detail.refetch();
+                    }}
+                  />
+                </div>
+              )}
+              {topUps.length > 0 && (
                 <PendingTopUps
-                  selected={destination.trim()}
+                  topUps={topUps}
+                  now={now}
+                  selected={pickedTopUp?.reference ?? ""}
                   onPick={(topUp) => {
+                    const currentTime = Date.now();
+                    setNow(currentTime);
+                    if (Date.parse(topUp.expiresAt) <= currentTime) return;
+                    setPickedTopUp(topUp);
                     setDestination(topUp.reference);
                     setAmount(topUp.amount);
                     key.current = crypto.randomUUID();
@@ -486,7 +566,9 @@ export default function BankConsole({
                 }
                 hint={
                   destinationType === "reference"
-                    ? "Pick a pending top-up above, or paste the reference from the top-up screen."
+                    ? canPick
+                      ? "Pick a pending top-up above, or paste the reference from the top-up screen."
+                      : "Paste the reference from the top-up screen."
                     : undefined
                 }
               >
@@ -494,6 +576,7 @@ export default function BankConsole({
                   required
                   value={destination}
                   onChange={(event) => {
+                    setPickedTopUp(undefined);
                     setDestination(event.target.value);
                     key.current = crypto.randomUUID();
                   }}

@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { ErrorState } from "../../../components/shared";
 import { Button } from "../../../components/ui/button";
 import { SearchBar } from "./SearchBar";
 import { useCategories, useShopperOrders } from "../../commerce/api";
@@ -221,7 +222,7 @@ export function CartTrust({ returnWindowDays }: { returnWindowDays?: number }) {
 
 /** W-E11 Returns without an order: the last delivered orders that can still be returned. */
 export function ReturnableOrders() {
-  const orders = useShopperOrders({ status: "DELIVERED", size: 10 });
+  const orders = useShopperOrders({ status: "DELIVERED", size: 50 });
   const list = (orders.data?.content ?? [])
     .filter((o) => o.actions.includes("RETURN"))
     .slice(0, 3);
@@ -234,6 +235,11 @@ export function ReturnableOrders() {
         <p role="status" className="text-sm text-muted-foreground">
           Loading your orders…
         </p>
+      ) : orders.isError ? (
+        <ErrorState
+          message="Could not load your orders."
+          retry={() => void orders.refetch()}
+        />
       ) : list.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           No delivered orders to return right now.
@@ -268,6 +274,9 @@ export function ReturnableOrders() {
           ))}
         </ul>
       )}
+      <Button variant="link" className="mt-2 px-0" asChild>
+        <Link to="/me/orders">See all orders</Link>
+      </Button>
     </section>
   );
 }
@@ -287,7 +296,12 @@ export function NotFoundShortcuts() {
       <p className="text-sm text-muted-foreground">
         Search the shop or pick a category.
       </p>
-      <SearchBar id="notfound-search" initialQuery="" />
+      <SearchBar
+        id="notfound-search"
+        initialQuery=""
+        landmarkLabel="Search from this page"
+        inputLabel="Search the shop"
+      />
       {top.length > 0 && (
         <ul className="flex flex-wrap justify-center gap-2">
           {top.map((c) => (

@@ -12,9 +12,13 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 export function SearchBar({
   initialQuery,
   id = "store-search",
+  landmarkLabel = "Shop search",
+  inputLabel = "Search products",
 }: {
   initialQuery?: string;
   id?: string;
+  landmarkLabel?: string;
+  inputLabel?: string;
 }) {
   const { pathname } = useLocation();
   const [params] = useSearchParams();
@@ -33,9 +37,14 @@ export function SearchBar({
     navigate(term ? `/search?q=${encodeURIComponent(term)}` : "/search");
   };
   return (
-    <form role="search" onSubmit={submit} className="flex gap-2">
+    <form
+      role="search"
+      aria-label={landmarkLabel}
+      onSubmit={submit}
+      className="flex gap-2"
+    >
       <label htmlFor={id} className="sr-only">
-        Search products
+        {inputLabel}
       </label>
       <SearchInput
         id={id}

@@ -175,6 +175,12 @@ describe("storefront flow", () => {
       expect(
         screen.getByRole("region", { name: b.seller.name }),
       ).toBeInTheDocument();
+      expect(
+        await screen.findByText(/held until you confirm delivery/i),
+      ).toBeVisible();
+      expect(
+        await screen.findByRole("link", { name: /Wallet balance/ }),
+      ).toHaveAttribute("href", "/wallet/top-up");
       await user.click(screen.getByRole("link", { name: "Check out (2)" }));
 
       // No saved address yet: items and their subtotal show at once, the address form is open,

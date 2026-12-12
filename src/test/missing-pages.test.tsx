@@ -78,5 +78,18 @@ describe("missing pages", () => {
     expect(
       screen.queryByRole("link", { name: "Return to dashboard" }),
     ).not.toBeInTheDocument();
+    // JSDOM exposes both responsive header variants without Tailwind's media styles.
+    for (const headerSearch of screen.getAllByRole("search", {
+      name: "Shop search",
+    })) {
+      expect(
+        within(headerSearch).getByLabelText("Search products"),
+      ).toBeInTheDocument();
+    }
+    expect(
+      within(
+        screen.getByRole("search", { name: "Search from this page" }),
+      ).getByLabelText("Search the shop"),
+    ).toBeInTheDocument();
   });
 });

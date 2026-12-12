@@ -195,8 +195,8 @@ export default function CartPage() {
             />
           ))}
         </div>
-        {desktop ? (
-          <div className="mt-6 lg:sticky lg:top-4 lg:mt-0">
+        <div className="mt-6 lg:sticky lg:top-4 lg:mt-0">
+          {desktop && (
             <CartSummary
               itemCount={selectedCount}
               subtotal={selectedSubtotal}
@@ -204,9 +204,10 @@ export default function CartPage() {
               action={action}
               footnote={footnote}
             />
-            <CartTrust returnWindowDays={home.data?.returnWindowDays} />
-          </div>
-        ) : (
+          )}
+          <CartTrust returnWindowDays={home.data?.returnWindowDays} />
+        </div>
+        {!desktop && (
           <CartBar
             itemCount={selectedCount}
             subtotal={selectedSubtotal}
