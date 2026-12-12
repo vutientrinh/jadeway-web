@@ -1,5 +1,9 @@
 import { http, HttpResponse } from "msw";
 import Big from "big.js";
+import {
+  topUpHeadroom,
+  topUpLimitMessage,
+} from "../features/banking/topUpLimit";
 import type {
   Address,
   Recipient,
@@ -1601,6 +1605,7 @@ export const bankingHandlers = [
       kycTier: u.kycTier,
       limits: limits(db, u),
       topUpTtlMinutes: db.settings.topUpTtlMinutes,
+      otpThreshold: db.settings.otpThreshold,
     });
   }),
   http.get(`${API}/wallets/me/transactions`, ({ request }) => {
@@ -1671,6 +1676,11 @@ export const bankingHandlers = [
     if (!amount(b.amount) || b.method !== "VIETQR")
       return problem(422, "Enter a positive whole VND amount.");
     return once(db, request, b, () => {
+      applyBankEvents(db);
+      const ledgerBalance = balance(db, u.id).toFixed();
+      const headroom = topUpHeadroom(limits(db, u).maxBalance, ledgerBalance);
+      if (new Big(b.amount).gt(headroom))
+        return problem(422, topUpLimitMessage(headroom));
       const ref = `TOP-${id().slice(0, 8).toUpperCase()}`,
         top: TopUp & { owner: string } = {
           id: id(),
@@ -1683,7 +1693,7 @@ export const bankingHandlers = [
             Date.now() + db.settings.topUpTtlMinutes * 60000,
           ).toISOString(),
           createdAt: now(),
-          balanceAfter: balance(db, u.id).toFixed(),
+          balanceAfter: ledgerBalance,
         };
       db.topups.push(top);
       const { owner: _, ...response } = top;

@@ -16,7 +16,6 @@ import {
   QrCode as QrCodeIcon,
   ScanLine,
   Send as SendIcon,
-  Share2,
   ShieldCheck,
   Users,
   WalletCards,
@@ -48,6 +47,7 @@ import { Select } from "../../components/ui/select";
 import { OtpChallenge } from "./OtpChallenge";
 import { useAuth } from "./AuthContext";
 import { useBalanceVisibility } from "./useBalanceVisibility";
+import { topUpHeadroom, topUpLimitMessage } from "./topUpLimit";
 const getWallet = () => request<Wallet>("/wallets/me");
 /** Monthly outflow limit minus what is already used (whole VND strings, no floats). */
 function monthlyLeft(wallet: Wallet) {
@@ -60,14 +60,22 @@ const getTransactions = (query = "") =>
 function AmountInput({
   value,
   onChange,
+  error,
+  disabled,
 }: {
   value: string;
   onChange: (v: string) => void;
+  error?: string;
+  disabled?: boolean;
 }) {
   return (
-    <Field label="Amount (VND)">
+    <Field
+      label="Amount (VND)"
+      error={error && <span role="alert">{error}</span>}
+    >
       <Input
         required
+        disabled={disabled}
         inputMode="numeric"
         fieldSize="lg"
         value={value.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}
@@ -383,22 +391,45 @@ export function WalletHome() {
 }
 export function TopUpForm() {
   const wallet = useQuery({ queryKey: ["wallet", "me"], queryFn: getWallet });
-  const [amount, setAmount] = useState(""),
-    [error, setError] = useState(""),
-    key = useRef(crypto.randomUUID()),
-    navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [amount, setAmount] = useState(() => {
+    const initial = params.get("amount") ?? "";
+    return !/\D/.test(initial) && /[1-9]/.test(initial)
+      ? initial.replace(/^0+/, "")
+      : "";
+  });
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const key = useRef(crypto.randomUUID());
+  const navigate = useNavigate();
+  const headroom = wallet.data
+    ? topUpHeadroom(wallet.data.limits.maxBalance, wallet.data.ledgerBalance)
+    : undefined;
+  const overLimit =
+    headroom !== undefined && amount !== "" && new Big(amount).gt(headroom);
+  function changeAmount(value: string) {
+    setAmount(value);
+    setError("");
+    key.current = crypto.randomUUID();
+  }
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (overLimit || submitting) return;
     setError("");
+    setSubmitting(true);
     try {
-      const t = await request<TopUp>("/wallets/me/top-ups", {
+      const topUp = await request<TopUp>("/wallets/me/top-ups", {
         method: "POST",
         headers: { "Idempotency-Key": key.current },
         body: JSON.stringify({ amount, method: "VIETQR" }),
       });
-      navigate(`/wallet/top-up/${t.id}`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to create top-up.");
+      navigate(`/wallet/top-up/${topUp.id}`);
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "Unable to create top-up.",
+      );
+    } finally {
+      setSubmitting(false);
     }
   }
   return (
@@ -439,17 +470,26 @@ export function TopUpForm() {
                     </dd>
                   </div>
                 )}
-                {wallet.data && (
+                {headroom !== undefined && (
                   <div className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">
-                      Monthly limit left
-                    </dt>
+                    <dt className="text-muted-foreground">You can add up to</dt>
                     <dd className="font-medium">
-                      <Money amount={monthlyLeft(wallet.data)} />
+                      <Money amount={headroom} />
                     </dd>
                   </div>
                 )}
               </dl>
+              {wallet.isLoading && (
+                <p role="status" className="mt-2 text-sm text-muted-foreground">
+                  Loading wallet limits…
+                </p>
+              )}
+              {wallet.isError && (
+                <Failure
+                  error={wallet.error}
+                  retry={() => void wallet.refetch()}
+                />
+              )}
             </InfoCard>
           </>
         }
@@ -460,31 +500,27 @@ export function TopUpForm() {
         >
           <AmountInput
             value={amount}
-            onChange={(v) => {
-              setAmount(v);
-              key.current = crypto.randomUUID();
-            }}
+            onChange={changeAmount}
+            disabled={submitting}
+            error={
+              error || (overLimit ? topUpLimitMessage(headroom) : undefined)
+            }
           />
           <div className="flex flex-wrap gap-2">
             {["100000", "200000", "500000"].map((v) => (
               <Button
                 variant="secondary"
                 key={v}
-                onClick={() => {
-                  setAmount(v);
-                  key.current = crypto.randomUUID();
-                }}
+                disabled={submitting}
+                onClick={() => changeAmount(v)}
               >
                 <Money amount={v} />
               </Button>
             ))}
           </div>
-          {error && (
-            <p role="alert" className="text-destructive">
-              {error}
-            </p>
-          )}
-          <Button type="submit">Create top-up</Button>
+          <Button type="submit" loading={submitting}>
+            Create top-up
+          </Button>
         </form>
       </WithAside>
     </div>
@@ -890,8 +926,7 @@ export function Receipt() {
 }
 export function MyQr() {
   const [amount, setAmount] = useState(""),
-    [note, setNote] = useState(""),
-    [message, setMessage] = useState("");
+    [note, setNote] = useState("");
   const q = useQuery({
     queryKey: ["wallet", "qr"],
     queryFn: () =>
@@ -899,9 +934,6 @@ export function MyQr() {
   });
   const payload = q.data
     ? `${q.data.payload}${amount ? `|amount=${amount}` : ""}${note.trim() ? `|note=${note.trim()}` : ""}`
-    : "";
-  const paymentLink = q.data
-    ? `https://demo.local/pay?${new URLSearchParams({ to: q.data.payload.replace("PAYMENT:", ""), ...(amount ? { amount } : {}), ...(note.trim() ? { note: note.trim() } : {}) })}`
     : "";
   return (
     <WithAside
@@ -912,9 +944,6 @@ export function MyQr() {
           </InfoLine>
           <InfoLine icon={QrCodeIcon}>
             Set an amount to make a code for that amount only.
-          </InfoLine>
-          <InfoLine icon={Share2}>
-            Share the link instead of the picture: Copy payment link.
           </InfoLine>
           {q.data?.maskedName && (
             <InfoLine icon={Info}>
@@ -953,21 +982,6 @@ export function MyQr() {
             </p>
           )}
           <p className="mt-3 break-all text-sm">QR payload: {payload}</p>
-          <Button
-            className="mt-3 border border-border bg-background text-foreground"
-            onClick={() => {
-              void navigator.clipboard
-                .writeText(paymentLink)
-                .then(() => setMessage("Payment link copied."));
-            }}
-          >
-            Copy payment link
-          </Button>
-          {message && (
-            <p role="status" className="mt-2">
-              {message}
-            </p>
-          )}
         </>
       )}
     </WithAside>
@@ -1064,12 +1078,15 @@ export function Send() {
               <Money amount={monthlyLeft(wallet.data)} /> left this month.
             </InfoLine>
           )}
-          {wallet.data?.otpThreshold && (
-            <InfoLine icon={KeyRound}>
-              Amounts over <Money amount={wallet.data.otpThreshold} /> need a
-              code.
-            </InfoLine>
-          )}
+          {wallet.data?.otpThreshold &&
+            new Big(wallet.data.otpThreshold).lt(
+              wallet.data.limits.perTransaction,
+            ) && (
+              <InfoLine icon={KeyRound}>
+                Amounts over <Money amount={wallet.data.otpThreshold} /> need a
+                code.
+              </InfoLine>
+            )}
         </InfoCard>
       }
     >
