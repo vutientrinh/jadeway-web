@@ -285,15 +285,7 @@ export function Orders() {
       <RejectOrderDialog
         order={rejecting}
         onClose={() => setRejecting(undefined)}
-        onReject={(id, reason) => {
-          action.mutate(
-            { id, action: "reject", reason },
-            {
-              onSuccess: () =>
-                setSelected(selected.filter((value) => value !== id)),
-            },
-          );
-        }}
+        onRejected={(id) => setSelected(selected.filter((value) => value !== id))}
       />
     </>
   );

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 import userEvent from "@testing-library/user-event";
@@ -43,15 +43,20 @@ describe("missing pages", () => {
       ]),
     );
     // "Sell on Jadeway" leaves the storefront shell; the rest must stay inside it.
-    const names = links
+    const destinations = links
       .filter((l) => !l.getAttribute("href")?.startsWith("/seller"))
-      .map((l) => l.textContent as string);
-    for (const name of names) {
+      .map((link) => ({
+        name: link.textContent ?? "",
+        level: link.getAttribute("href")?.includes("#") ? 2 : 1,
+      }));
+    for (const { name, level } of destinations) {
       const nav = await screen.findByRole("navigation", { name: "Footer" });
       await user.click(within(nav).getByRole("link", { name }));
-      expect(
-        await screen.findByRole("heading", { level: 1 }, { timeout: 5000 }),
-      ).toBeInTheDocument();
+      await waitFor(
+        () =>
+          expect(screen.getByRole("heading", { name, level })).toBeInTheDocument(),
+        { timeout: 5000 },
+      );
       expect(
         screen.queryByRole("heading", { name: "Page not found" }),
       ).not.toBeInTheDocument();

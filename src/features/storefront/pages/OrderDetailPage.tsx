@@ -54,31 +54,43 @@ function CancelDialog({
   const action = useShopperOrderAction();
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string>();
+  function close() {
+    setReason("");
+    setError(undefined);
+    onOpenChange(false);
+  }
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (action.isPending) return;
     if (!reason) {
       setError("Choose a reason.");
       return;
     }
+    setError(undefined);
     try {
       await action.mutateAsync({ id: order.id, action: "cancel", reason });
       toast.success(`Order ${order.orderNumber} cancelled`);
-      onOpenChange(false);
+      close();
     } catch (err) {
       setError(errorMessage(err, "Could not cancel the order."));
     }
   }
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !action.isPending) close();
+      }}
+    >
       <DialogContent>
         <DialogTitle>Cancel order {order.orderNumber}?</DialogTitle>
         <DialogDescription className="mt-2 text-sm text-muted-foreground">
           {order.status === "PENDING_PAYMENT"
             ? "The payment is cancelled and the items go back on sale."
-            : "Your payment is refunded to the original method."}
+            : "Your payment goes back to your wallet."}
         </DialogDescription>
         <form onSubmit={(e) => void submit(e)} className="mt-4 space-y-3">
-          <fieldset>
+          <fieldset disabled={action.isPending}>
             <legend className="mb-2 text-sm font-medium">Reason</legend>
             {REASONS.map((r) => (
               <Radio
@@ -98,7 +110,11 @@ function CancelDialog({
             </p>
           )}
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => onOpenChange(false)}>
+            <Button
+              variant="secondary"
+              disabled={action.isPending}
+              onClick={close}
+            >
               Keep order
             </Button>
             <Button

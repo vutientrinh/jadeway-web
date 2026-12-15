@@ -1,14 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Big from "big.js";
-import {
-  ArrowLeft,
-  Clock,
-  QrCode,
-  ShieldCheck,
-  TicketPercent,
-  Wallet,
-} from "lucide-react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft, Clock, QrCode, ShieldCheck, Wallet } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { ErrorState } from "../../../components/shared";
 import { Button } from "../../../components/ui/button";
 import { Field } from "../../../components/ui/field";
@@ -39,7 +32,7 @@ import {
   useWalletBalance,
 } from "../hooks";
 import { Amount } from "../components/Amount";
-import { isPositive, lineTotal, sumMoney } from "../lib";
+import { lineTotal, sumMoney } from "../lib";
 import { type } from "../type";
 
 const RESERVATION_MINUTES = 15;
@@ -87,10 +80,7 @@ function MethodOption({
  */
 export default function CheckoutPage() {
   const navigate = useNavigate();
-  const location = useLocation();
   const desktop = useMinWidth(1024);
-  const preferred = (location.state as { method?: PaymentMethod } | null)
-    ?.method;
   const cart = useCart();
   const addresses = useAddresses();
   const wallet = useWalletBalance();
@@ -101,9 +91,7 @@ export default function CheckoutPage() {
   const [addingAddress, setAddingAddress] = useState(false);
   const [shipping, setShipping] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [method, setMethod] = useState<PaymentMethod>(preferred ?? "WALLET");
-  const [voucherDraft, setVoucherDraft] = useState("");
-  const [voucherCode, setVoucherCode] = useState<string>();
+  const [method, setMethod] = useState<PaymentMethod>("WALLET");
 
   const cartGroups = (cart.data?.groups ?? [])
     .map((g) => ({
@@ -126,7 +114,6 @@ export default function CheckoutPage() {
     cartItemIds,
     addressId,
     shipping,
-    voucherCode,
   });
   const { mutate: requestQuote } = quote;
   useEffect(() => {
@@ -141,7 +128,6 @@ export default function CheckoutPage() {
       cartItemIds: input.cartItemIds,
       addressId: input.addressId,
       shippingOptionIds: input.shipping,
-      voucherCode: input.voucherCode,
     });
   }, [quoteInput, requestQuote]);
 
@@ -201,11 +187,6 @@ export default function CheckoutPage() {
     } catch {
       // Error shown next to the button; keep the key so a retry of the same order is idempotent.
     }
-  }
-
-  function applyVoucher() {
-    const code = voucherDraft.trim().toUpperCase();
-    setVoucherCode(code || undefined);
   }
 
   const header = (
@@ -277,68 +258,6 @@ export default function CheckoutPage() {
       {checkout.isPending ? "Placing order…" : "Place order"}
     </Button>
   );
-  const voucher = (
-    <div className="space-y-1">
-      <div className="flex items-end gap-2">
-        <Field
-          className="min-w-0 flex-1"
-          label={
-            <span className="inline-flex items-center gap-1">
-              <TicketPercent size={16} aria-hidden="true" />
-              Voucher code
-            </span>
-          }
-        >
-          {(p) => (
-            <Input
-              {...p}
-              value={voucherDraft}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(e) => setVoucherDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  applyVoucher();
-                }
-              }}
-              aria-describedby={voucherCode ? "voucher-status" : undefined}
-              className="uppercase"
-            />
-          )}
-        </Field>
-        <Button
-          variant="secondary"
-          onClick={applyVoucher}
-          disabled={!voucherDraft.trim()}
-        >
-          Apply
-        </Button>
-      </div>
-      {voucherCode && (
-        <p id="voucher-status" role="status" className="text-xs">
-          {!addressId ? (
-            <span className="text-muted-foreground">
-              {voucherCode} will be checked once you add an address.
-            </span>
-          ) : !q || quote.isPending ? (
-            <span className="text-muted-foreground">
-              Checking {voucherCode}…
-            </span>
-          ) : isPositive(q.discount) ? (
-            <span>
-              <span className="text-success">{voucherCode} applied:</span>{" "}
-              <Amount amount={q.discount} sign="minus" />
-            </span>
-          ) : (
-            <span className="text-destructive">
-              {voucherCode} can’t be applied to this order.
-            </span>
-          )}
-        </p>
-      )}
-    </div>
-  );
   const summary = (
     <OrderSummary
       itemCount={itemCount}
@@ -348,7 +267,6 @@ export default function CheckoutPage() {
       discount={q?.discount}
       total={q?.total ?? itemsSubtotal}
       totalLabel={q ? "Total" : "Total before shipping"}
-      before={voucher}
       totalSize="display"
       footnote={
         <span className="space-y-1">
@@ -458,7 +376,6 @@ export default function CheckoutPage() {
                       cartItemIds,
                       addressId,
                       shippingOptionIds: shipping,
-                      voucherCode,
                     })
                   }
                 />

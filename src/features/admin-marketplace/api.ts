@@ -100,6 +100,7 @@ export const useMarketplaceOrder = (id: string) =>
 /** Every admin mutation refreshes admin-marketplace data and the commerce caches it touches. */
 function useAdminMutation<TInput, TOutput>(
   execute: (input: TInput) => Promise<TOutput>,
+  { invalidateWallet = false } = {},
 ) {
   const client = useQueryClient();
   return useMutation({
@@ -107,6 +108,8 @@ function useAdminMutation<TInput, TOutput>(
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: adminKeys.all });
       void client.invalidateQueries({ queryKey: ["commerce"] });
+      if (invalidateWallet)
+        return client.invalidateQueries({ queryKey: ["wallet"] });
     },
   });
 }
@@ -181,9 +184,11 @@ export const useModerateProduct = () =>
   );
 
 export const useCancelMarketplaceOrder = () =>
-  useAdminMutation(({ id, reason }: { id: string; reason: string }) =>
-    request<{ ok: true }>(
-      `/admin/marketplace-orders/${id}/cancel`,
-      post({ reason }),
-    ),
+  useAdminMutation(
+    ({ id, reason }: { id: string; reason: string }) =>
+      request<{ ok: true }>(
+        `/admin/marketplace-orders/${id}/cancel`,
+        post({ reason }),
+      ),
+    { invalidateWallet: true },
   );

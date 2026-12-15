@@ -16,6 +16,7 @@ import {
   useCancelPayment,
   useConfirmPayment,
   usePaymentIntent,
+  useRetryPayment,
   useSimulatePayment,
 } from "../../commerce/api";
 import type { CheckoutResult, PaymentIntent } from "../../commerce/types";
@@ -28,7 +29,7 @@ import { Illustration } from "../../../components/brand/Illustration";
 import { SuccessMoment } from "../components/SuccessMoment";
 import { ListSkeleton, StoreNotFound } from "../components/States";
 import { Amount } from "../components/Amount";
-import { errorMessage } from "../hooks";
+import { errorMessage, useIdempotencyKey } from "../hooks";
 import { type } from "../type";
 
 const ACTIVE = ["CREATED", "PROCESSING", "REQUIRES_ACTION"];
@@ -283,6 +284,10 @@ export default function PaymentPage() {
   )?.checkout;
   const intent = usePaymentIntent(intentId);
   const cancel = useCancelPayment();
+  const retry = useRetryPayment();
+  const [mountedAt] = useState(() => Date.now());
+  const [expiredIntentId, setExpiredIntentId] = useState<string>();
+  const retryKey = useIdempotencyKey(intentId);
   const status = intent.data?.status;
 
   useEffect(() => {
@@ -310,10 +315,41 @@ export default function PaymentPage() {
   if (intent.isLoading || !intent.data)
     return <ListSkeleton rows={1} label="Loading payment" />;
 
-  const p = intent.data;
+  const data = intent.data;
+  const p =
+    data.status === "FAILED" &&
+    (expiredIntentId === data.id || Date.parse(data.expiresAt) <= mountedAt)
+      ? { ...data, status: "EXPIRED" as const }
+      : data;
   const active = ACTIVE.includes(p.status);
   const otherMethod = p.method === "WALLET" ? "VIETQR" : "WALLET";
   const refetch = () => void intent.refetch();
+  const retryable = p.status === "FAILED";
+
+  async function retryPayment() {
+    if (Date.parse(p.expiresAt) <= Date.now()) {
+      setExpiredIntentId(p.id);
+      refetch();
+      return;
+    }
+    try {
+      const next = await retry.mutateAsync({
+        parentOrderId: p.parentOrderId,
+        paymentMethod: otherMethod,
+        idempotencyKey: retryKey.key,
+      });
+      retry.reset();
+      retryKey.renew();
+      navigate("/pay/" + next.id, {
+        replace: true,
+        state: checkoutResult
+          ? { checkout: { ...checkoutResult, paymentIntent: next } }
+          : undefined,
+      });
+    } catch {
+      // Keep the request key so the same attempt can be safely sent again.
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -386,30 +422,46 @@ export default function PaymentPage() {
       )}
 
       {!active && p.status !== "SUCCEEDED" && (
-        <section role="alert" className="space-y-3">
-          <p className="flex items-center gap-2 font-medium text-destructive">
-            <CircleAlert size={20} aria-hidden="true" />
-            {p.status === "EXPIRED"
-              ? "The payment window expired."
-              : p.status === "CANCELLED"
-                ? "Payment cancelled."
-                : "Payment failed."}
+        <section className="space-y-3">
+          <p role="status" className="text-sm text-muted-foreground">
+            {retryable
+              ? "No money was taken and the items are still held until the payment window ends."
+              : "No money was taken and the items were released."}
           </p>
-          <p className="text-sm text-muted-foreground">
-            {p.failureReason ? `${p.failureReason}. ` : ""}
-            No money was taken and the items were released.
-          </p>
+          {retryable && p.failureReason && (
+            <p className="text-sm text-muted-foreground">{p.failureReason}</p>
+          )}
+          {retryable && (
+            <ReservationTimer
+              expiresAt={p.expiresAt}
+              onExpire={() => {
+                setExpiredIntentId(p.id);
+                refetch();
+              }}
+            />
+          )}
+          {retryable && retry.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {errorMessage(retry.error, "Could not start another payment.")}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
-            <Button
-              size="lg"
-              onClick={() =>
-                navigate("/checkout", { state: { method: otherMethod } })
-              }
-            >
-              Try again with {otherMethod === "WALLET" ? "wallet" : "VietQR"}
-            </Button>
+            {retryable ? (
+              <Button
+                size="lg"
+                loading={retry.isPending}
+                disabled={retry.isPending}
+                onClick={() => void retryPayment()}
+              >
+                Try again with {otherMethod === "WALLET" ? "wallet" : "VietQR"}
+              </Button>
+            ) : (
+              <Button size="lg" asChild>
+                <Link to="/">Continue shopping</Link>
+              </Button>
+            )}
             <Button variant="secondary" size="lg" asChild>
-              <Link to="/cart">Back to cart</Link>
+              <Link to="/me/orders">View my orders</Link>
             </Button>
           </div>
         </section>

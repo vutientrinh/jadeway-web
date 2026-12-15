@@ -83,9 +83,6 @@ function Actions({ order }: { order: SellerOrderDetail }) {
       <RejectOrderDialog
         order={rejecting ? order : undefined}
         onClose={() => setRejecting(false)}
-        onReject={(orderId, reason) =>
-          action.mutate({ id: orderId, action: "reject", reason })
-        }
       />
     </Card>
   );
@@ -159,13 +156,18 @@ export function OrderDetail() {
               <h2 className="mb-2 font-semibold">Money breakdown</h2>
               <dl className="divide-y divide-border">
                 <MoneyLine label="Gross" amount={order.money.gross} />
-                <MoneyLine label="Commission" amount={order.money.commission} />
+                <MoneyLine
+                  label="Commission"
+                  amount={order.money.commission}
+                  sign="minus"
+                />
                 <MoneyLine
                   label="VAT on commission"
                   amount={order.money.vatOnCommission}
+                  sign="minus"
                 />
-                <MoneyLine label="Net" amount={order.money.net} strong />
                 <MoneyLine label="Shipping" amount={order.shippingFee} />
+                <MoneyLine label="Net" amount={order.money.net} strong />
                 {order.discount !== "0" && (
                   <MoneyLine
                     label="Discount"

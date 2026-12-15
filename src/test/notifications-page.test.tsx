@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NotificationsPanel } from "../features/banking/NotificationBell";
 import NotificationsPage from "../features/banking/NotificationsPage";
 
 const { requestMock, control } = vi.hoisted(() => ({
@@ -32,7 +33,7 @@ const note = (id: string, createdAt: string, readAt: string | null) => ({
   readAt,
 });
 
-function renderPage() {
+function renderPage(panel = false) {
   render(
     <QueryClientProvider
       client={
@@ -40,7 +41,11 @@ function renderPage() {
       }
     >
       <MemoryRouter>
-        <NotificationsPage />
+        {panel ? (
+          <NotificationsPanel onClose={() => undefined} />
+        ) : (
+          <NotificationsPage />
+        )}
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -74,6 +79,40 @@ describe("NotificationsPage", () => {
       expect.objectContaining({ method: "POST" }),
     );
   });
+
+  it.each([false, true])(
+    "marks money requests read without exposing the app-only link (panel: %s)",
+    async (panel) => {
+      const requestNote = {
+        ...note("request", new Date().toISOString(), null),
+        kind: "WALLET",
+        title: "Money request",
+        href: "/wallet/request",
+      };
+      requestMock.mockResolvedValue(
+        page([requestNote, note("order", requestNote.createdAt, null)]),
+      );
+      renderPage(panel);
+      expect(await screen.findByText("Money request")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: /Money request/ }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Title order/ })).toHaveAttribute(
+        "href",
+        "/me/orders/1",
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Mark Money request read" }),
+      );
+      expect(requestMock).toHaveBeenCalledWith(
+        "/me/notifications/read",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ ids: ["request"] }),
+        }),
+      );
+    },
+  );
 
   it("shows the empty and error states", async () => {
     requestMock.mockResolvedValue(page([]));

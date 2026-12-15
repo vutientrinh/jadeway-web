@@ -591,6 +591,7 @@ export function seed(): DB {
               .times("0.1")
               .toFixed(0),
             net: new Big(variant.price)
+              .plus(SEED_SHIPPING_FEE)
               .minus(new Big(variant.price).times("0.05").toFixed(0))
               .minus(
                 new Big(new Big(variant.price).times("0.05").toFixed(0))
@@ -644,7 +645,7 @@ export function seed(): DB {
 const key = "payment-commerce-db-v4";
 const legacyKey = "payment-commerce-db-v3";
 let memory: DB | undefined;
-function migrateSeededCategories(db: DB): boolean {
+function migrateStoredData(db: DB): boolean {
   let changed = false;
   if (db.categories.some((category) => / essentials$/i.test(category.name))) {
     const previousCategories = db.categories;
@@ -684,6 +685,17 @@ function migrateSeededCategories(db: DB): boolean {
     seedReturns(db);
     changed = true;
   }
+  for (const order of db.orders) {
+    const net = new Big(order.money.gross)
+      .plus(order.shippingFee)
+      .minus(order.money.commission)
+      .minus(order.money.vatOnCommission)
+      .toFixed(0);
+    if (order.money.net !== net) {
+      order.money.net = net;
+      changed = true;
+    }
+  }
   return changed;
 }
 export function getDB(): DB {
@@ -696,7 +708,7 @@ export function getDB(): DB {
       // Old seed (or none): drop it and re-seed instead of showing stale placeholder data.
       if (stored.seedVersion === SEED_VERSION) {
         memory = stored;
-        if (migrateSeededCategories(memory))
+        if (migrateStoredData(memory))
           localStorage.setItem(key, JSON.stringify(memory));
         return memory;
       }

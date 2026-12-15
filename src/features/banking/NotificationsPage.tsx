@@ -1,12 +1,12 @@
 import { useEffect } from "react";
 import { Button } from "../../components/ui/button";
-import { Link } from "react-router-dom";
 import { Page } from "../../components/layout/Page";
 import { Illustration } from "../../components/brand/Illustration";
 import { pageTitle } from "../../config/brand";
 import { useMarkNotificationsRead, useNotifications } from "../commerce/api";
 import type { ShopperNotification } from "../commerce/types";
 import { UnreadDot } from "@/components/UnreadDot";
+import { NotificationRow } from "./NotificationRow";
 
 function formatTime(iso: string) {
   return new Intl.DateTimeFormat(undefined, {
@@ -42,12 +42,11 @@ export default function NotificationsPage() {
         <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border">
           {rows.map((item) => (
             <li key={item.id}>
-              <Link
-                to={item.href}
-                onClick={() => {
-                  if (!item.readAt) markRead.mutate({ ids: [item.id] });
-                }}
-                className={`flex min-h-14 items-start gap-3 p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${item.readAt ? "hover:bg-muted" : "bg-primary-soft hover:bg-primary/15"}`}
+              <NotificationRow
+                item={item}
+                pending={markRead.isPending}
+                onRead={() => markRead.mutate({ ids: [item.id] })}
+                className="flex min-h-14 items-start gap-3 p-3"
               >
                 <UnreadDot unread={!item.readAt} />
                 <span className="min-w-0 flex-1">
@@ -67,7 +66,7 @@ export default function NotificationsPage() {
                 >
                   {formatTime(item.createdAt)}
                 </time>
-              </Link>
+              </NotificationRow>
             </li>
           ))}
         </ul>

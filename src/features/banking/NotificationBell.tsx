@@ -8,6 +8,7 @@ import {
   useUnreadCount,
 } from "../commerce/api";
 import { UnreadDot } from "@/components/UnreadDot";
+import { NotificationRow } from "./NotificationRow";
 
 function badgeText(count: number) {
   return count > 9 ? "9+" : String(count);
@@ -145,13 +146,12 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
         <ul className="mt-2 space-y-1">
           {items.map((item) => (
             <li key={item.id}>
-              <Link
-                to={item.href}
-                onClick={() => {
-                  if (!item.readAt) markRead.mutate({ ids: [item.id] });
-                  onClose();
-                }}
-                className={`flex min-h-11 items-start gap-2 rounded-md px-2 py-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${item.readAt ? "hover:bg-muted" : "bg-primary-soft hover:bg-primary/15"}`}
+              <NotificationRow
+                item={item}
+                pending={markRead.isPending}
+                onRead={() => markRead.mutate({ ids: [item.id] })}
+                onNavigate={onClose}
+                className="flex min-h-11 items-start gap-2 rounded-md px-2 py-2 text-sm"
               >
                 <UnreadDot unread={!item.readAt} />
                 <span className="min-w-0 flex-1">
@@ -168,7 +168,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
                 <span className="shrink-0 text-xs text-muted-foreground">
                   {timeAgo(item.createdAt)}
                 </span>
-              </Link>
+              </NotificationRow>
             </li>
           ))}
         </ul>

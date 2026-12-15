@@ -309,8 +309,6 @@ export function chargeWalletToEscrow(
   if (balance(db, userId).lt(value))
     return { ok: false, reason: "Insufficient available balance." };
   const walletLimits = limits(db, owner);
-  if (new Big(value).gt(walletLimits.perTransaction))
-    return { ok: false, reason: "Per-transaction limit exceeded." };
   if (
     new Big(value)
       .plus(walletLimits.monthlyOutflowUsed)
@@ -784,12 +782,14 @@ function applyBankEvents(db: BankDB) {
         );
         intent.status = "SUCCEEDED";
         for (const order of commerce.orders.filter(
-          (candidate) => candidate.payment.intentId === intent.id,
+          (candidate) =>
+            candidate.payment.intentId === intent.id &&
+            candidate.status === "PENDING_PAYMENT",
         )) {
           order.payment.status = "SUCCEEDED";
           order.payment.paidAt = now();
           order.status = "PAID";
-          order.actions = [];
+          order.actions = ["CANCEL"];
           order.timeline.push({ status: "PAID", at: now() });
         }
         saveCommerceDB();
