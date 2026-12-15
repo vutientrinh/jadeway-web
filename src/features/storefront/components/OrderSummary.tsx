@@ -17,7 +17,6 @@ export function OrderSummary({
   footnote,
   shippingNote = "Calculated at checkout",
   totalLabel = "Total",
-  before,
   totalSize = "h3",
 }: {
   title?: string;
@@ -32,8 +31,6 @@ export function OrderSummary({
   /** Shown instead of a shipping amount while it is unknown. */
   shippingNote?: ReactNode;
   totalLabel?: string;
-  /** Rendered above the totals (e.g. a voucher field). */
-  before?: ReactNode;
   /** "display" on checkout: the total is the largest type on that screen (DESIGN.md §1). */
   totalSize?: "h3" | "display";
 }) {
@@ -45,7 +42,6 @@ export function OrderSummary({
       <h2 id="order-summary-title" className="font-semibold">
         {title}
       </h2>
-      {before && <div className="mt-3">{before}</div>}
       <dl className="mt-3 space-y-2 text-sm">
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">Items ({itemCount})</dt>

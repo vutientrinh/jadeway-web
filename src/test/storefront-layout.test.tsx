@@ -153,8 +153,7 @@ describe("W-16 checkout (TASK-025 C1, C2)", () => {
     },
   );
 
-  it("shows the wallet balance and reports a voucher that does not apply", async () => {
-    const user = userEvent.setup();
+  it("shows the wallet balance and hides the voucher field", async () => {
     await cartWithOneLine();
     if (!(await call<Address[]>("/me/addresses")).length)
       await call("/me/addresses", {
@@ -170,11 +169,7 @@ describe("W-16 checkout (TASK-025 C1, C2)", () => {
       await within(payment).findByRole("radio", { name: /Wallet.*Balance/ }),
     ).toBeInTheDocument();
     await screen.findByRole("radio", { name: /Express/ }, LOAD);
-    await user.type(screen.getByLabelText("Voucher code"), "nosuchcode");
-    await user.click(screen.getByRole("button", { name: "Apply" }));
-    expect(
-      await screen.findByText("NOSUCHCODE can’t be applied to this order."),
-    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Voucher code")).not.toBeInTheDocument();
   });
 });
 

@@ -153,33 +153,53 @@ function transition(
   order.actions = actions(status);
   order.timeline.push({ status, at: now(), ...(note ? { note } : {}) });
 }
-function settle(
+export function cancelOrder(order: SellerOrderDetail, note?: string) {
+  if (order.status === "CANCELLED") return;
+  transition(order, "CANCELLED", note);
+  const variants = getDB().products.flatMap((p) => p.variants);
+  for (const item of order.items) {
+    const variant = variants.find(
+      (v) => v.id === (item as typeof item & { variantId: string }).variantId,
+    );
+    if (variant) variant.stock += item.quantity;
+  }
+}
+
+async function cancelPaidOrder(order: StoredOrder, reason: string) {
+  const refund = await paymentPort.refund(order.ownerId, order.total, {
+    sellerOrderId: order.id,
+  });
+  if (!refund.ok) return bad(409, "The refund failed: " + refund.reason);
+  if (order.status === "CANCELLED") return bad(409, "Order already cancelled");
+  order.money.escrowStatus = "REFUNDED";
+  cancelOrder(order, reason + ". Payment refunded to the shopper's wallet.");
+}
+
+export function settle(
   intent: PaymentIntent,
   status: "SUCCEEDED" | "FAILED" | "EXPIRED" | "CANCELLED",
   reason?: string,
 ) {
-  if (!["CREATED", "PROCESSING", "REQUIRES_ACTION"].includes(intent.status))
+  const releasesStock = status === "EXPIRED" || status === "CANCELLED";
+  if (
+    !["CREATED", "PROCESSING", "REQUIRES_ACTION"].includes(intent.status) &&
+    !(releasesStock && intent.status === "FAILED")
+  )
     return false;
   intent.status = status;
   if (reason) intent.failureReason = reason;
-  for (const order of getDB().orders.filter(
-    (o) => o.payment.intentId === intent.id,
-  )) {
+  for (const order of getDB().orders) {
+    if (
+      order.payment.intentId !== intent.id ||
+      order.status !== "PENDING_PAYMENT"
+    )
+      continue;
     order.payment.status = status;
     if (status === "SUCCEEDED") {
       order.payment.paidAt = now();
       transition(order, "PAID");
-    } else if (status === "EXPIRED") {
-      transition(order, "CANCELLED");
-      for (const item of order.items) {
-        const variant = getDB()
-          .products.flatMap((p) => p.variants)
-          .find(
-            (v) =>
-              v.id === (item as typeof item & { variantId: string }).variantId,
-          );
-        if (variant) variant.stock += item.quantity;
-      }
+    } else if (releasesStock) {
+      cancelOrder(order, reason);
     }
   }
   saveDB();
@@ -227,31 +247,25 @@ function expire() {
     }
   }
   if (changed) saveDB();
-  for (const intent of getDB().intents)
+  const pendingIntentIds = new Set(
+    getDB()
+      .orders.filter((order) => order.status === "PENDING_PAYMENT")
+      .map((order) => order.payment.intentId),
+  );
+  for (const intent of getDB().intents) {
     if (
-      ["CREATED", "PROCESSING", "REQUIRES_ACTION"].includes(intent.status) &&
+      pendingIntentIds.has(intent.id) &&
       Date.parse(intent.expiresAt) <= Date.now()
     )
-      settle(intent, "EXPIRED");
+      settle(intent, "EXPIRED", "Reservation expired");
+  }
+  // Earlier mock versions could cancel an intent without releasing every order.
   for (const order of getDB().orders) {
+    if (order.status !== "PENDING_PAYMENT") continue;
     const intent = getDB().intents.find((i) => i.id === order.payment.intentId);
-    if (
-      order.status === "PENDING_PAYMENT" &&
-      intent &&
-      Date.parse(intent.expiresAt) <= Date.now()
-    ) {
-      intent.status = "EXPIRED";
-      order.payment.status = "EXPIRED";
-      transition(order, "CANCELLED", "Reservation expired");
-      for (const item of order.items) {
-        const variant = getDB()
-          .products.flatMap((p) => p.variants)
-          .find(
-            (v) =>
-              v.id === (item as typeof item & { variantId: string }).variantId,
-          );
-        if (variant) variant.stock += item.quantity;
-      }
+    if (intent?.status === "CANCELLED" || intent?.status === "EXPIRED") {
+      order.payment.status = intent.status;
+      cancelOrder(order, intent.failureReason);
       saveDB();
     }
   }
@@ -840,7 +854,7 @@ export const commerceHandlers = [
           gross: g.subtotal,
           commission,
           vatOnCommission: vat,
-          net: money(new Big(g.subtotal).minus(commission).minus(vat)),
+          net: money(new Big(total).minus(commission).minus(vat)),
           escrowStatus: "PENDING",
         },
       };
@@ -1113,7 +1127,7 @@ export const commerceHandlers = [
       !old ||
       orders.some((o) => o.status !== "PENDING_PAYMENT") ||
       Date.parse(old.expiresAt) <= Date.now() ||
-      ["CREATED", "PROCESSING", "REQUIRES_ACTION"].includes(old.status)
+      old.status !== "FAILED"
     )
       return bad(409, "Payment cannot be retried");
     const amount = orders
@@ -1169,47 +1183,20 @@ export const commerceHandlers = [
       (o) => o.id === params.id && belongs(request, o),
     );
     if (!order) return bad(404, "Order not found");
-    if (
-      params.action === "cancel" &&
-      ["PENDING_PAYMENT", "PAID", "CONFIRMED", "PACKED"].includes(order.status)
-    ) {
-      const input = await body<{ reason: string }>(request);
-      if (!input.reason?.trim()) return bad(422, "Reason required");
+    if (params.action === "cancel") {
+      const input = await body<{ reason?: string }>(request);
+      const reason = input.reason?.trim();
+      if (!reason) return bad(422, "Reason required");
       if (order.status === "PENDING_PAYMENT") {
         const intent = getDB().intents.find(
           (i) => i.id === order.payment.intentId,
         );
-        if (intent) settle(intent, "CANCELLED");
-        for (const sibling of getDB().orders.filter(
-          (o) =>
-            o.parentOrderId === order.parentOrderId &&
-            o.status === "PENDING_PAYMENT",
-        )) {
-          transition(sibling, "CANCELLED", input.reason);
-          for (const item of sibling.items) {
-            const variant = getDB()
-              .products.flatMap((p) => p.variants)
-              .find(
-                (v) =>
-                  v.id ===
-                  (item as typeof item & { variantId: string }).variantId,
-              );
-            if (variant) variant.stock += item.quantity;
-          }
-        }
-      } else {
-        transition(order, "CANCELLED", input.reason);
-        for (const item of order.items) {
-          const variant = getDB()
-            .products.flatMap((p) => p.variants)
-            .find(
-              (v) =>
-                v.id ===
-                (item as typeof item & { variantId: string }).variantId,
-            );
-          if (variant) variant.stock += item.quantity;
-        }
-      }
+        if (!intent || !settle(intent, "CANCELLED", reason))
+          return bad(409, "Payment cannot be cancelled");
+      } else if (["PAID", "CONFIRMED", "PACKED"].includes(order.status)) {
+        const error = await cancelPaidOrder(order, reason);
+        if (error) return error;
+      } else return bad(409, "Action is not valid for this order");
     } else if (
       params.action === "confirm-received" &&
       order.status === "DELIVERED"
@@ -1440,7 +1427,7 @@ export const commerceHandlers = [
       lowStockCount: db.products
         .filter((p) => p.seller.id === sellerId(request))
         .flatMap((p) => p.variants)
-        .filter((v) => v.stock < 5).length,
+        .filter((v) => v.stock <= 5).length,
       cancelRate: "0",
       lateShipRate: "0",
       confirmDeadlines: orders
@@ -1621,7 +1608,7 @@ export const commerceHandlers = [
       .filter(
         (r) =>
           (!q || `${r.sku} ${r.productName}`.toLowerCase().includes(q)) &&
-          (u.searchParams.get("lowStock") !== "true" || r.available < 5),
+          (u.searchParams.get("lowStock") !== "true" || r.available <= 5),
       );
     return HttpResponse.json(rows);
   }),
@@ -1704,19 +1691,13 @@ export const commerceHandlers = [
           { status: "SHIPPED", at: now(), location: order.seller.location },
         ],
       };
-    } else if (params.action === "reject" && order.status === "PAID") {
-      const input = await body<{ reason: string }>(request);
-      if (!input.reason?.trim()) return bad(422, "Reason required");
-      transition(order, "CANCELLED", input.reason);
-      for (const item of order.items) {
-        const variant = getDB()
-          .products.flatMap((p) => p.variants)
-          .find(
-            (v) =>
-              v.id === (item as typeof item & { variantId: string }).variantId,
-          );
-        if (variant) variant.stock += item.quantity;
-      }
+    } else if (params.action === "reject") {
+      const input = await body<{ reason?: string }>(request);
+      const reason = input.reason?.trim();
+      if (!reason) return bad(422, "Reason required");
+      if (order.status !== "PAID") return bad(409, "Invalid order action");
+      const error = await cancelPaidOrder(order, reason);
+      if (error) return error;
     } else return bad(409, "Invalid order action");
     saveDB();
     return HttpResponse.json(order);

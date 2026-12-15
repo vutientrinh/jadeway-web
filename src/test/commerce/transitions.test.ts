@@ -71,9 +71,6 @@ describe("payment and seller transitions", () => {
     };
   }
 
-  // Seed prices by index: 2 = T-shirt 249,000 (affordable), 4 = dumbbells 1,690,000 (above the
-  // 1,000,000 demo wallet, below the 2,000,000 per-transaction limit), 17 = floor lamp 790,000
-  // (above the 500,000 limit the limit test sets, affordable otherwise).
   async function checkoutWallet(
     token: string,
     productIndex: number,
@@ -175,7 +172,7 @@ describe("payment and seller transitions", () => {
     expect(wallet.availableBalance).toBe("1000000");
   });
 
-  it("maps wallet transaction-limit errors to failed payment state", async () => {
+  it("enforces the monthly wallet outflow limit at checkout", async () => {
     const shopper = await authenticateSeedShopper();
     const financeLogin = await call("/auth/login", "", "POST", {
       login: "finance",
@@ -189,7 +186,7 @@ describe("payment and seller transitions", () => {
       (
         await call("/admin/settings", finance.accessToken, "PUT", {
           ...settings,
-          tier1PerTransaction: "500000",
+          tier1MonthlyOutflow: "500000",
         })
       ).status,
     ).toBe(200);
@@ -202,7 +199,9 @@ describe("payment and seller transitions", () => {
       paymentIntent: { id: string; status: string; failureReason?: string };
     };
     expect(checkout.paymentIntent.status).toBe("FAILED");
-    expect(checkout.paymentIntent.failureReason).toMatch(/limit exceeded/i);
+    expect(checkout.paymentIntent.failureReason).toBe(
+      "Monthly limit exceeded.",
+    );
     const wallet = (await (
       await call("/wallets/me", shopper.accessToken)
     ).json()) as { availableBalance: string };

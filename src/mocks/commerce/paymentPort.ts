@@ -4,7 +4,7 @@ export type ChargeResult = { ok: true } | { ok: false; reason: string };
 export type RefundResult =
   { ok: true; journalRef?: string } | { ok: false; reason: string };
 export interface RefundRefs {
-  /** Idempotency anchor: the same `returnId` (or `intentId`) never refunds twice. */
+  /** For cancellations, supply only `sellerOrderId` because sellers can share an intent. */
   returnId?: string;
   intentId?: string;
   sellerOrderId: string;

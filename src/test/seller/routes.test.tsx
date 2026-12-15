@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { paymentPort } from "../../mocks/commerce/paymentPort";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -231,12 +232,80 @@ describe("seller routes", () => {
     const confirm = await screen.findByRole("button", { name: "Reject order" });
     expect(confirm).toBeDisabled();
     await user.type(screen.getByLabelText(/Rejection reason/), "Out of stock");
-    await user.click(confirm);
-    await waitFor(() =>
-      expect(
-        getDB().orders.find((candidate) => candidate.id === order.id)?.status,
-      ).toBe("CANCELLED"),
-    );
+    const refund = vi
+      .spyOn(paymentPort, "refund")
+      .mockResolvedValueOnce({ ok: true });
+    try {
+      await user.click(confirm);
+      await waitFor(() =>
+        expect(
+          getDB().orders.find((candidate) => candidate.id === order.id)?.status,
+        ).toBe("CANCELLED"),
+      );
+      expect(refund).toHaveBeenCalledWith(order.ownerId, order.total, {
+        sellerOrderId: order.id,
+      });
+    } finally {
+      refund.mockRestore();
+    }
+  });
+  it("keeps a failed seller rejection open and retries with the same reason", async () => {
+    const user = userEvent.setup();
+    const order = getDB().orders.find(
+      (candidate) =>
+        candidate.seller.id === getDB().sellers[0].id &&
+        candidate.status === "PAID",
+    )!;
+    let failRefund!: (result: { ok: false; reason: string }) => void;
+    const failure = new Promise<{ ok: false; reason: string }>((resolve) => {
+      failRefund = resolve;
+    });
+    const refund = vi
+      .spyOn(paymentPort, "refund")
+      .mockReturnValueOnce(failure)
+      .mockResolvedValueOnce({ ok: true });
+    try {
+      renderRoute(`/seller/orders/${order.id}`);
+      const open = await screen.findByRole("button", { name: "Reject order" });
+      await user.click(open);
+      let dialog = within(await screen.findByRole("dialog"));
+      await user.type(
+        dialog.getByRole("textbox", { name: "Rejection reason" }),
+        "Old draft",
+      );
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(open).toHaveFocus());
+      await user.click(open);
+      dialog = within(await screen.findByRole("dialog"));
+      const reason = dialog.getByRole("textbox", { name: "Rejection reason" });
+      expect(reason).toHaveValue("");
+      await user.type(reason, "Out of stock");
+      const submit = dialog.getByRole("button", { name: "Reject order" });
+      await user.click(submit);
+      expect(submit).toBeDisabled();
+      expect(submit).toHaveAttribute("aria-busy", "true");
+      await user.keyboard("{Escape}");
+      expect(reason).toBeVisible();
+
+      failRefund({ ok: false, reason: "Refund temporarily unavailable" });
+      expect(await dialog.findByRole("alert")).toHaveTextContent(
+        "Refund temporarily unavailable",
+      );
+      expect(reason).toHaveValue("Out of stock");
+      expect(reason).toHaveAccessibleDescription(
+        /Refund temporarily unavailable/,
+      );
+      expect(submit).toBeEnabled();
+      expect(order.status).toBe("PAID");
+
+      await user.click(submit);
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(refund).toHaveBeenCalledTimes(2);
+      expect(order.status).toBe("CANCELLED");
+      expect(order.timeline.at(-1)?.note).toContain("Out of stock");
+    } finally {
+      refund.mockRestore();
+    }
   });
   it("creates a product with a variant through the form", async () => {
     const user = userEvent.setup();

@@ -17,6 +17,7 @@ import type {
   SellerOrderDetail,
   SellerOrderStatus,
 } from "../../features/commerce/types";
+import { cancelOrder, settle } from "../commerce";
 import { getDB, saveDB } from "../commerce/db";
 import { paymentPort } from "../commerce/paymentPort";
 import {
@@ -847,43 +848,28 @@ export const adminMarketplaceHandlers = [
         );
       const before = order.status;
       const paid = order.payment.status === "SUCCEEDED";
-      // Refund through the payment port when it supports it (fe-dev-2 adds `refund`).
-      const port = paymentPort as typeof paymentPort & {
-        refund?: (
-          userId: string,
-          amount: string,
-          refs: { intentId: string; sellerOrderId: string },
-        ) => Promise<unknown>;
-      };
-      if (paid && port.refund)
-        await port.refund(order.ownerId, order.total, {
-          intentId: order.payment.intentId,
+      if (paid) {
+        const refund = await paymentPort.refund(order.ownerId, order.total, {
           sellerOrderId: order.id,
         });
-      order.status = "CANCELLED";
-      order.actions = [];
-      order.timeline.push({
-        status: "CANCELLED",
-        at: now(),
-        note: paid
-          ? `Cancelled by staff: ${reason}. Refund ${order.total} VND to ${order.payment.method === "WALLET" ? "wallet" : "original method"}.`
-          : `Cancelled by staff: ${reason}.`,
-      });
-      if (!paid) {
+        if (!refund.ok)
+          return problem(409, "The refund failed: " + refund.reason);
+        if (order.status === "CANCELLED")
+          return problem(409, "Order already cancelled");
+        order.money.escrowStatus = "REFUNDED";
+        cancelOrder(
+          order,
+          "Cancelled by staff: " +
+            reason +
+            ". Payment refunded to the shopper's wallet.",
+        );
+      } else {
         const intent = intentOf(order);
         if (
-          intent &&
-          ["CREATED", "PROCESSING", "REQUIRES_ACTION"].includes(intent.status)
+          !intent ||
+          !settle(intent, "CANCELLED", "Cancelled by staff: " + reason + ".")
         )
-          intent.status = "CANCELLED";
-        order.payment.status = "CANCELLED";
-      }
-      const variants = db.products.flatMap((p) => p.variants);
-      for (const item of order.items as ((typeof order.items)[number] & {
-        variantId?: string;
-      })[]) {
-        const variant = variants.find((v) => v.id === item.variantId);
-        if (variant) variant.stock += item.quantity;
+          return problem(409, "Payment cannot be cancelled");
       }
       saveDB();
       audit(

@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tools/mock-server/package-lock.json
+
+      - name: Install web dependencies
+        run: npm ci
+      - name: Type-check web
+        run: npx tsc -b
+      - name: Lint web
+        run: npx eslint src
+      - name: Test web
+        run: npx vitest run src
+      - name: Build web
+        run: npm run build
+
+      - name: Install mock server dependencies
+        working-directory: tools/mock-server
+        run: npm ci
+      - name: Test mock server
+        working-directory: tools/mock-server
+        run: npm test

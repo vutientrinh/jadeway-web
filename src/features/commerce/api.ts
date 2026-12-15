@@ -80,6 +80,7 @@ function useCommerceMutation<TInput, TOutput>(
    */
   options: {
     quiet?: boolean;
+    invalidateWallet?: (output: TOutput, input: TInput) => boolean;
     message?: string | ((input: TInput) => string);
   } = {},
 ) {
@@ -91,9 +92,18 @@ function useCommerceMutation<TInput, TOutput>(
       : options.message
         ? { successMessage: options.message }
         : undefined,
-    onSuccess: () => client.invalidateQueries({ queryKey: commerceKeys.all }),
+    onSuccess: (output, input) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: commerceKeys.all }),
+        ...(options.invalidateWallet?.(output, input)
+          ? [client.invalidateQueries({ queryKey: ["wallet"] })]
+          : []),
+      ]),
   });
 }
+const isPaidWithWallet = (payment: PaymentIntent) =>
+  payment.method === "WALLET" && payment.status === "SUCCEEDED";
+
 export const useCategories = () =>
   useQuery({
     queryKey: commerceKeys.categories,
@@ -223,7 +233,10 @@ export const useCheckout = () =>
       ...input
     }: CheckoutRequest & { idempotencyKey: string }) =>
       request<CheckoutResult>("/checkout", json("POST", input, idempotencyKey)),
-    { message: "Order placed" },
+    {
+      message: "Order placed",
+      invalidateWallet: ({ paymentIntent }) => isPaidWithWallet(paymentIntent),
+    },
   );
 export const usePaymentIntent = (id: string) =>
   useQuery({
@@ -255,7 +268,7 @@ export const useConfirmPayment = () =>
           input.idempotencyKey,
         ),
       ),
-    { message: "Payment confirmed" },
+    { message: "Payment confirmed", invalidateWallet: isPaidWithWallet },
   );
 export const useCancelPayment = () =>
   useCommerceMutation(
@@ -334,7 +347,7 @@ export const useRetryPayment = () =>
         `/me/orders/${parentOrderId}/pay`,
         json("POST", { paymentMethod }, idempotencyKey),
       ),
-    { message: "Payment started" },
+    { message: "Payment started", invalidateWallet: isPaidWithWallet },
   );
 export const useShopperOrderAction = () =>
   useCommerceMutation(
@@ -351,7 +364,10 @@ export const useShopperOrderAction = () =>
         `/me/orders/${id}/${action}`,
         json("POST", action === "cancel" ? { reason } : undefined),
       ),
-    { quiet: true },
+    {
+      quiet: true,
+      invalidateWallet: (_order, { action }) => action === "cancel",
+    },
   );
 export const useOnboarding = () =>
   useQuery({
@@ -495,6 +511,7 @@ export const useSellerOrderAction = () =>
           pack: "Order packed",
           handover: "Handed over to the carrier",
         })[action],
+      invalidateWallet: (_order, { action }) => action === "reject",
     },
   );
 export const useSellerSettings = () =>
@@ -608,6 +625,8 @@ export const useSellerReturnAction = () =>
           "confirm-received": "Return received",
           messages: "Message sent",
         })[input.action],
+      invalidateWallet: (result, { action }) =>
+        action === "confirm-received" && result.status === "REFUNDED",
     },
   );
 export const useExpireReturnDeadline = () =>
@@ -655,7 +674,11 @@ export const useDecideReturn = () =>
         `/admin/returns/${id}/decide`,
         json("POST", input),
       ),
-    { message: "Decision recorded" },
+    {
+      message: "Decision recorded",
+      invalidateWallet: (result, { outcome }) =>
+        outcome === "REFUND" && result.status === "REFUNDED",
+    },
   );
 export const useAdminReturnMessage = () =>
   useCommerceMutation(
