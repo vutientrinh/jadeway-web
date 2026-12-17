@@ -45,6 +45,7 @@ export interface OrderSummary {
   toConfirm: number;
 }
 export interface ProductSummary {
+  category?: { slug: string; name: string };
   id: string;
   slug: string;
   name: string;

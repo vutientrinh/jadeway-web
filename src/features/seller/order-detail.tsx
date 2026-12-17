@@ -11,6 +11,7 @@ import { OrderProgress } from "../storefront/components/OrderProgress";
 import { useSellerOrder, useSellerOrderAction } from "../commerce/api";
 import type { SellerOrderDetail } from "../commerce/types";
 import { ErrorText, OrderDeadline } from "./common";
+import { PackingSlip } from "./PackingSlip";
 import { RejectOrderDialog } from "./RejectOrderDialog";
 
 function MoneyLine({
@@ -38,6 +39,7 @@ function MoneyLine({
 
 function Actions({ order }: { order: SellerOrderDetail }) {
   const action = useSellerOrderAction();
+  const [printing, setPrinting] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const { id, status } = order;
   const next =
@@ -78,6 +80,12 @@ function Actions({ order }: { order: SellerOrderDetail }) {
         >
           Reject order
         </Button>
+      )}
+      <Button variant="secondary" onClick={() => setPrinting(true)}>
+        Packing slip
+      </Button>
+      {printing && (
+        <PackingSlip order={order} close={() => setPrinting(false)} />
       )}
       <ErrorText error={action.error} />
       <RejectOrderDialog
@@ -139,8 +147,7 @@ export function OrderDetail() {
             <Card className="p-5">
               <h2 className="font-semibold">Delivery</h2>
               <p className="mt-2 text-sm">
-                {order.shippingAddress.recipient} ·{" "}
-                {order.shippingAddress.phone}
+                {order.shippingAddress.recipient} · {order.buyer.maskedPhone}
               </p>
               <p className="text-sm text-muted-foreground">
                 {order.shippingAddress.address}

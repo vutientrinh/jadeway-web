@@ -1,0 +1,19 @@
+@media print {
+  body:has(.statement) :is(header, nav, footer, aside, button, [role="dialog"]),
+  body:has(.statement)
+    *:has(.statement)
+    > :not(.statement):not(:has(.statement)),
+  .statement > :not(section:first-child) {
+    display: none !important;
+  }
+  body:has(.statement),
+  body:has(.statement) * {
+    color: black !important;
+    background: white !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  .statement li {
+    break-inside: avoid;
+  }
+}

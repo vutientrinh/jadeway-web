@@ -122,6 +122,7 @@ export function findVariant(
 
 /** Search filters. Values are strings so they map 1:1 to URL search params. */
 export interface Facets {
+  sellerSlug?: string;
   category?: string;
   minPrice?: string;
   maxPrice?: string;
@@ -131,6 +132,7 @@ export interface Facets {
 export function activeFacetCount(value: Facets) {
   return [
     value.category,
+    value.sellerSlug,
     value.minPrice || value.maxPrice,
     value.minRating,
   ].filter(Boolean).length;

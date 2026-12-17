@@ -47,6 +47,9 @@ export interface Recipient {
   fullName?: string;
 }
 export interface Transaction {
+  orderId?: string;
+  parentOrderId?: string;
+  lines?: { accountName: string; debit: string; credit: string }[];
   id: string;
   type:
     | "TOP_UP"

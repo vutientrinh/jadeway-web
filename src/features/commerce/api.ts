@@ -154,6 +154,38 @@ export const useCampaigns = () =>
     queryKey: commerceKeys.campaigns,
     queryFn: () => request<Campaign[]>("/campaigns"),
   });
+/** The mock sends categories and sellers on each product. Prefer distinct facets when supplied. */
+type FacetOption = Pick<Category, "slug" | "name">;
+export function useCatalogOptions(sellerSlug?: string) {
+  return useQuery({
+    queryKey: ["commerce", "catalog-options", sellerSlug],
+    staleTime: 300000,
+    queryFn: async ({ signal }) => {
+      const options = new Map<string, FacetOption>();
+      for (let page = 0; ; page++) {
+        const result = await request<
+          PageResponse<ProductSummary> & { facets?: FacetOption[] }
+        >(
+          "/catalog/products" +
+            query({
+              sellerSlug,
+              page,
+              size: 100,
+              facet: sellerSlug ? "category" : "seller",
+            }),
+          { signal },
+        );
+        if (result.facets) return result.facets;
+        for (const p of result.content) {
+          const option = sellerSlug ? p.category : p.seller;
+          if (option) options.set(option.slug, option);
+        }
+        if (!result.content.length || page + 1 >= result.totalPages)
+          return [...options.values()];
+      }
+    },
+  });
+}
 export const useCatalogProducts = (params: Params = {}) =>
   useQuery({
     queryKey: ["commerce", "catalog", params],

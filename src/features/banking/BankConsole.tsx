@@ -312,6 +312,11 @@ export default function BankConsole({
         <>
           <PageHeader
             title="Accounts"
+            actions={
+              <Button variant="secondary" asChild>
+                <Link to="/bank-sim/payouts">Seller payouts</Link>
+              </Button>
+            }
             description="Simulated bank accounts and their available balances."
           />
           <section className="grid gap-8 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)]">

@@ -92,6 +92,20 @@ export const sellerRoutes: RouteObject[] = [
         }),
       },
       {
+        path: "finance",
+        ...sellerPageHydration,
+        lazy: async () => ({
+          Component: (await import("./finance/FinancePage")).FinancePage,
+        }),
+      },
+      {
+        path: "finance/settlements/:id",
+        ...sellerPageHydration,
+        lazy: async () => ({
+          Component: (await import("./finance/SettlementPage")).SettlementPage,
+        }),
+      },
+      {
         path: "settings",
         ...sellerPageHydration,
         lazy: async () => ({

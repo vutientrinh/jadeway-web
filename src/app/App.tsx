@@ -107,6 +107,7 @@ const ShopperNotFound = lazy(() =>
 const NotificationsPage = lazy(
   () => import("../features/banking/NotificationsPage"),
 );
+const BankPayouts = lazy(() => import("../features/banking/BankPayouts"));
 const BankConsole = lazy(() => import("../features/banking/BankConsole"));
 const AdminBanking = lazy(() => import("../features/banking/AdminBanking"));
 const Page = lazy(() => import("./Page"));
@@ -601,6 +602,7 @@ export function App() {
                 <Route element={<GuardAny />}>
                   <Route path="/bank-sim" element={<BankLayout />}>
                     <Route index element={<BankConsole page="accounts" />} />
+                    <Route path="payouts" element={<BankPayouts />} />
                     <Route
                       path="transfer"
                       element={<BankConsole page="transfer" />}

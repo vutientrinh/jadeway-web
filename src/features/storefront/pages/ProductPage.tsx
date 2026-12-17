@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { rememberProduct } from "../recent";
+import { useEffect, useState } from "react";
 import { Button } from "../../../components/ui/button";
 import { ShoppingCart, Truck } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -33,6 +34,9 @@ import { Amount } from "../components/Amount";
 export default function ProductPage() {
   const { slug = "" } = useParams();
   const product = useProduct(slug);
+  useEffect(() => {
+    if (product.data) rememberProduct(product.data);
+  }, [product.data]);
   useDocumentTitle(product.data?.name ?? "Product");
   if (product.isError) {
     if (product.error instanceof ApiError && product.error.status === 404)

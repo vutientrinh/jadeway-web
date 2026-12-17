@@ -33,7 +33,7 @@ async function staffSignIn(login = "admin") {
 
 async function shopperSignIn() {
   const user = userEvent.setup();
-  await user.type(await screen.findByLabelText("Phone"), "0900000001");
+  await user.type(await screen.findByLabelText("Phone or email"), "0900000001");
   await user.type(screen.getByLabelText("Password"), "demo123");
   await user.click(screen.getByRole("button", { name: "Sign in" }));
   await user.type(await screen.findByLabelText("Verification code"), "123456");
@@ -163,7 +163,7 @@ describe("App", () => {
     );
     await screen.findByRole("heading", { name: "Access denied" });
     await user.click(screen.getByRole("button", { name: "Sign out" }));
-    expect(await screen.findByLabelText("Phone")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Phone or email")).toBeInTheDocument();
   });
 
   it("uses banking page labels and shows journal business reference, amount, and bank reference", async () => {

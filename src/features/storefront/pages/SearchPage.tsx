@@ -9,7 +9,11 @@ import {
   DialogContent,
   DialogTitle,
 } from "../../../components/ui/dialog";
-import { useCatalogProducts, useCategories } from "../../commerce/api";
+import {
+  useCatalogOptions,
+  useCatalogProducts,
+  useCategories,
+} from "../../commerce/api";
 import { CategoryBreadcrumb } from "../components/CategoryBreadcrumb";
 import { CategoryStrip } from "../components/CategoryStrip";
 import { FacetPanel } from "../components/FacetPanel";
@@ -27,7 +31,7 @@ const SORTS = [
   { value: "price_desc", label: "Price: high to low" },
 ];
 const PAGE_SIZE = 24;
-const FACET_KEYS = ["minPrice", "maxPrice", "minRating"] as const;
+const FACET_KEYS = ["sellerSlug", "minPrice", "maxPrice", "minRating"] as const;
 
 /**
  * W-11 Search (`/search?q=&category=…`) and W-12 Category (`/c/:slug`, same page pre-filtered,
@@ -43,8 +47,11 @@ export default function SearchPage() {
   const q = params.get("q") ?? "";
   const sort = params.get("sort") ?? "relevance";
   const page = Math.max(0, Number(params.get("page")) || 0);
+  const list = params.get("view") === "list";
+  const catalog = useCatalogOptions();
   const facets: Facets = {
-    category: slug ?? params.get("category") ?? undefined,
+    category: slug ?? params.get("category") ?? params.get("cat") ?? undefined,
+    sellerSlug: params.get("sellerSlug") ?? undefined,
     minPrice: params.get("minPrice") ?? undefined,
     maxPrice: params.get("maxPrice") ?? undefined,
     minRating: params.get("minRating") ?? undefined,
@@ -52,6 +59,7 @@ export default function SearchPage() {
   const products = useCatalogProducts({
     q: q || undefined,
     category: facets.category,
+    sellerSlug: facets.sellerSlug,
     minPrice: facets.minPrice,
     maxPrice: facets.maxPrice,
     minRating: facets.minRating,
@@ -68,6 +76,7 @@ export default function SearchPage() {
 
   function apply(next: Facets, nextSort = sort, nextPage = 0) {
     const search = new URLSearchParams();
+    if (list) search.set("view", "list");
     if (q) search.set("q", q);
     for (const key of FACET_KEYS) if (next[key]) search.set(key, next[key]!);
     if (nextSort !== "relevance") search.set("sort", nextSort);
@@ -84,8 +93,7 @@ export default function SearchPage() {
   }
   const clear = () => {
     setFiltersOpen(false);
-    if (slug) navigate(q ? `/search?q=${encodeURIComponent(q)}` : "/search");
-    else setParams(q ? { q } : {});
+    apply({}, "relevance");
   };
 
   const filterCount = activeFacetCount(facets);
@@ -95,16 +103,26 @@ export default function SearchPage() {
       ? `Results for “${q}”`
       : "All products";
   const panel = (idPrefix: string) => (
-    <FacetPanel
-      idPrefix={idPrefix}
-      categories={allCategories}
-      value={facets}
-      onChange={(next) => {
-        setFiltersOpen(false);
-        apply(next);
-      }}
-      onClear={clear}
-    />
+    <>
+      {catalog.isError && (
+        <ErrorState
+          message="Could not load sellers."
+          retry={() => void catalog.refetch()}
+        />
+      )}
+      {catalog.isLoading && <p role="status">Loading sellers...</p>}
+      <FacetPanel
+        idPrefix={idPrefix}
+        categories={allCategories}
+        sellers={catalog.data}
+        value={facets}
+        onChange={(next) => {
+          setFiltersOpen(false);
+          apply(next);
+        }}
+        onClear={clear}
+      />
+    </>
   );
 
   return (
@@ -138,6 +156,17 @@ export default function SearchPage() {
             leadingIcon={<SlidersHorizontal size={16} aria-hidden="true" />}
           >
             Filters{filterCount ? ` (${filterCount})` : ""}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              const next = new URLSearchParams(params);
+              if (list) next.delete("view");
+              else next.set("view", "list");
+              setParams(next);
+            }}
+          >
+            {list ? "Grid view" : "List view"}
           </Button>
           <label className="flex items-center gap-2">
             <span className="shrink-0 whitespace-nowrap text-base text-muted-foreground">
@@ -176,7 +205,15 @@ export default function SearchPage() {
             <NoResults query={q} onClear={clear} />
           ) : (
             <>
-              <ProductGrid products={products.data.content} label="Products" />
+              <ProductGrid
+                className={
+                  list
+                    ? "grid gap-3 [&_article]:flex-row [&_article>a]:w-2/5 [&_article>a]:max-w-48 [&_article>div]:min-w-0 [&_article>div]:pt-3 [&_article>div]:max-w-md [&_article]:items-center [&_article>a]:pb-3"
+                    : undefined
+                }
+                products={products.data.content}
+                label="Products"
+              />
               <Pager
                 page={products.data.page}
                 totalPages={products.data.totalPages}

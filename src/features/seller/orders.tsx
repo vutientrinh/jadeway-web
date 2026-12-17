@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { CircleX, Eye } from "lucide-react";
+import { CircleX, Eye, Printer } from "lucide-react";
 import { createContext, useContext, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { DataTable } from "../../components/DataTable";
@@ -23,6 +23,7 @@ import type {
   SellerOrderTab,
 } from "../commerce/types";
 import { ErrorText, OrderDeadline } from "./common";
+import { PackingSlip } from "./PackingSlip";
 import { RejectOrderDialog } from "./RejectOrderDialog";
 import { COUNT_PAGE_SIZE, countsIfComplete } from "./seller-utils";
 
@@ -51,6 +52,7 @@ const NEXT_STEP: Partial<
 type Row = SellerOrderDetail & { selected: boolean };
 
 interface RowActions {
+  print: (order: SellerOrderDetail) => void;
   busy: boolean;
   advance: (id: string, action: "confirm" | "pack" | "handover") => void;
   askReject: (order: SellerOrderDetail) => void;
@@ -65,6 +67,7 @@ function SelectCell({ order }: { order: Row }) {
     <Checkbox
       className="min-w-11"
       aria-label={`Select ${order.orderNumber}`}
+      disabled={actions.busy}
       checked={order.selected}
       onChange={(e) => actions.select(order.id, e.target.checked)}
     />
@@ -95,6 +98,11 @@ function OrderActions({ order }: { order: Row }) {
             label: "View order",
             icon: Eye,
             onSelect: () => navigate(`/seller/orders/${order.id}`),
+          },
+          {
+            label: "Packing slip",
+            icon: Printer,
+            onSelect: () => actions.print(order),
           },
           ...(order.status === "PAID"
             ? [
@@ -174,6 +182,7 @@ const confirmColumns = [
   deadlineColumn,
   actionsColumn,
 ];
+const advanceColumns = [selectColumn, ...orderColumns, actionsColumn];
 const plainColumns = [...orderColumns, actionsColumn];
 
 export function Orders() {
@@ -191,20 +200,45 @@ export function Orders() {
     values.forEach((value) => next.append("selected", value));
     setParams(next, { replace: true });
   };
-  const bulk = async () => {
-    let remaining = [...selected];
-    try {
-      for (const id of selected) {
-        await action.mutateAsync({ id, action: "confirm" });
-        remaining = remaining.filter((value) => value !== id);
+  const [slip, setSlip] = useState<SellerOrderDetail>();
+  const [running, setRunning] = useState(false);
+  const [results, setResults] = useState<string[]>([]);
+  const step =
+    NEXT_STEP[TABS.find((t) => t[0] === status)?.[2][0] ?? "CANCELLED"];
+  const targets =
+    q.data?.content.filter(
+      (o) =>
+        selected.includes(o.id) && NEXT_STEP[o.status]?.action === step?.action,
+    ) ?? [];
+  async function bulk() {
+    if (!step || running) return;
+    setRunning(true);
+    setResults([]);
+    const failed: string[] = [],
+      messages: string[] = [];
+    for (const o of targets) {
+      try {
+        await action.mutateAsync({ id: o.id, action: step.action });
+        messages.push(
+          o.orderNumber +
+            " · " +
+            { confirm: "Confirmed", pack: "Packed", handover: "Handed over" }[
+              step.action
+            ],
+        );
+      } catch (error) {
+        failed.push(o.id);
+        messages.push(
+          o.orderNumber +
+            " · " +
+            (error instanceof Error ? error.message : "Failed"),
+        );
       }
-      setSelected([]);
-    } catch {
-      // Preserve only unconfirmed orders so retry can continue after partial success.
-      setSelected(remaining);
     }
-  };
-  const toConfirm = status === "TO_CONFIRM";
+    setResults(messages);
+    setSelected(failed);
+    setRunning(false);
+  }
   const pageIds = q.data?.content.map((o) => o.id) ?? [];
   const allSelected =
     pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
@@ -227,6 +261,14 @@ export function Orders() {
             to: { search: `status=${key}` },
           }))}
         />
+        {slip && <PackingSlip order={slip} close={() => setSlip(undefined)} />}
+        {results.length > 0 && (
+          <ul role="status" className="text-sm">
+            {results.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        )}
         {q.isError ? (
           <ErrorState retry={() => void q.refetch()} />
         ) : !q.data ? (
@@ -238,25 +280,27 @@ export function Orders() {
           />
         ) : (
           <>
-            {toConfirm && (
+            {step && (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <Checkbox
                   label="Select all on this page"
+                  disabled={running}
                   checked={allSelected}
                   onChange={(e) => setSelected(e.target.checked ? pageIds : [])}
                 />
                 <Button
                   className="min-h-11"
-                  disabled={!selected.length || action.isPending}
+                  disabled={!targets.length || action.isPending || running}
                   onClick={() => void bulk()}
                 >
-                  Confirm selected ({selected.length})
+                  {step.label} selected ({targets.length})
                 </Button>
               </div>
             )}
             <RowActionsContext.Provider
               value={{
-                busy: action.isPending,
+                print: setSlip,
+                busy: running || action.isPending,
                 advance: (id, next) => action.mutate({ id, action: next }),
                 askReject: setRejecting,
                 select: (id, on) =>
@@ -272,7 +316,13 @@ export function Orders() {
                   ...o,
                   selected: selected.includes(o.id),
                 }))}
-                columns={toConfirm ? confirmColumns : plainColumns}
+                columns={
+                  status === "TO_CONFIRM"
+                    ? confirmColumns
+                    : step
+                      ? advanceColumns
+                      : plainColumns
+                }
                 total={q.data.totalElements}
                 onRetry={() => void q.refetch()}
                 searchable={false}
@@ -285,7 +335,9 @@ export function Orders() {
       <RejectOrderDialog
         order={rejecting}
         onClose={() => setRejecting(undefined)}
-        onRejected={(id) => setSelected(selected.filter((value) => value !== id))}
+        onRejected={(id) =>
+          setSelected(selected.filter((value) => value !== id))
+        }
       />
     </>
   );

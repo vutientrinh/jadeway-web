@@ -52,7 +52,7 @@ function mountAccount(
   );
 }
 
-function mountAuthPage() {
+function mountAuthPage(mode: "login" | "register" = "login") {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -61,7 +61,7 @@ function mountAuthPage() {
       <AuthProvider>
         <MemoryRouter initialEntries={["/login"]}>
           <Routes>
-            <Route path="/login" element={<AuthPage mode="login" />} />
+            <Route path="/login" element={<AuthPage mode={mode} />} />
             <Route path="/verify-otp" element={<AuthPage mode="verify" />} />
           </Routes>
         </MemoryRouter>
@@ -226,10 +226,44 @@ describe("shopper account management", () => {
     expect(loginResponse.ok).toBe(true);
   });
 
+  it("associates duplicate registration with the phone input", async () => {
+    mountAuthPage("register");
+    const phone = await screen.findByLabelText("Phone");
+    await userEvent.type(phone, "0900000001");
+    await userEvent.type(screen.getByLabelText("Password"), "long-password");
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create account" }),
+    );
+    await waitFor(() =>
+      expect(phone).toHaveAccessibleDescription("Phone already registered."),
+    );
+  });
+  it("shows the remaining lock duration from the API", async () => {
+    for (let i = 0; i < 5; i++)
+      await fetch(apiUrl("/auth/login"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ login: "0900000001", password: "incorrect" }),
+      });
+    mountAuthPage();
+    await userEvent.type(
+      await screen.findByLabelText("Phone or email"),
+      "0900000001",
+    );
+    await userEvent.type(screen.getByLabelText("Password"), "demo123");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(
+      await screen.findByText(/Account locked. Try again in [0-9]+ seconds/),
+    ).toBeVisible();
+  });
   it("shows the mock OTP hint and fills the verification code", async () => {
     const user = userEvent.setup();
     mountAuthPage();
-    await user.type(await screen.findByLabelText("Phone"), "0900000001");
+    await user.type(
+      await screen.findByLabelText("Phone or email"),
+      "0900000001",
+    );
     await user.type(screen.getByLabelText("Password"), "demo123");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 

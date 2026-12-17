@@ -1,3 +1,4 @@
+import { useFinance } from "./finance/api";
 import { ImagePlus } from "lucide-react";
 import { Textarea } from "../../components/ui/textarea";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -123,6 +124,32 @@ function ImageField({
   );
 }
 
+function PayoutAccount() {
+  const q = useFinance();
+  const bank = q.data?.bankAccount;
+  return (
+    <Section title="Payout account">
+      {q.isError ? (
+        <ErrorState retry={() => void q.refetch()} />
+      ) : !q.data ? (
+        <p role="status">Loading account…</p>
+      ) : bank ? (
+        <div className="space-y-1">
+          <p>
+            {bank.bankName}{" "}
+            <span className="font-mono">{bank.accountNumberMasked}</span>
+          </p>
+          <p>{bank.accountHolder}</p>
+          <p className="text-sm text-muted-foreground">
+            Changing this account requires verification.
+          </p>
+        </div>
+      ) : (
+        <p>No verified account on file.</p>
+      )}
+    </Section>
+  );
+}
 function SettingsForm({ initial }: { initial: SellerSettings }) {
   const navigate = useNavigate();
   const [value, setValue] = useState(initial);
@@ -278,7 +305,10 @@ export function Settings() {
       ) : !q.data ? (
         <TableSkeleton rows={6} columns={1} label="Loading shop settings" />
       ) : (
-        <SettingsForm initial={q.data} />
+        <div className="grid gap-5">
+          <PayoutAccount />
+          <SettingsForm initial={q.data} />
+        </div>
       )}
     </>
   );

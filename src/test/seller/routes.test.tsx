@@ -854,3 +854,91 @@ describe("seller routes", () => {
     );
   });
 });
+
+it("reviews a withdrawal and keeps the amount and code on a failed OTP", async () => {
+  const user = userEvent.setup();
+  renderRoute("/seller/finance");
+  await screen.findByText("Available to withdraw", {}, { timeout: 4000 });
+  await user.click(screen.getByRole("button", { name: "Withdraw" }));
+  await user.type(screen.getByLabelText("Withdrawal amount"), "2000001");
+  await user.click(screen.getByRole("button", { name: "Review" }));
+  await user.click(screen.getByRole("button", { name: "Confirm withdrawal" }));
+  const code = await screen.findByLabelText("Verification code");
+  await user.type(code, "000000");
+  await user.click(screen.getByRole("button", { name: "Verify and withdraw" }));
+  expect(await screen.findByText("Incorrect verification code")).toBeVisible();
+  expect(code).toHaveValue("000000");
+  await user.clear(code);
+  await user.type(code, "123456");
+  await user.click(screen.getByRole("button", { name: "Verify and withdraw" }));
+  expect(await screen.findByText("Withdrawal submitted")).toBeVisible();
+  expect(getDB().payouts?.[0].payout).toMatchObject({
+    status: "PROCESSING",
+    amount: "2000001",
+  });
+});
+it("prints only a masked packing slip", async () => {
+  const user = userEvent.setup();
+  const order = getDB().orders.find(
+    (o) => o.seller.id === getDB().sellers[0].id && o.status === "PACKED",
+  )!;
+  renderRoute("/seller/orders/" + order.id);
+  await user.click(await screen.findByRole("button", { name: "Packing slip" }));
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent(order.buyer.maskedPhone);
+  expect(dialog).not.toHaveTextContent(order.shippingAddress.phone);
+  const print = vi.spyOn(window, "print").mockImplementation(() => {});
+  await user.click(within(dialog).getByRole("button", { name: "Print" }));
+  expect(print).toHaveBeenCalledOnce();
+  print.mockRestore();
+});
+it.each([
+  ["TO_PACK", "CONFIRMED", "Pack", "PACKED"],
+  ["READY_TO_SHIP", "PACKED", "Hand over", "SHIPPED"],
+])(
+  "continues a partial bulk action for %s",
+  async (tab, status, label, next) => {
+    const user = userEvent.setup();
+    const db = getDB();
+    const order = db.orders.find(
+      (o) => o.seller.id === db.sellers[0].id && o.status === status,
+    )!;
+    const other = {
+      ...order,
+      id: crypto.randomUUID(),
+      orderNumber: "ORD-OTHER",
+    };
+    db.orders.push(other);
+    renderRoute("/seller/orders?status=" + tab);
+    await user.click(await screen.findByLabelText("Select all on this page"));
+    order.status = "CANCELLED";
+    await user.click(
+      screen.getByRole("button", { name: label + " selected (2)" }),
+    );
+    await waitFor(() => expect(other.status).toBe(next));
+    expect(await screen.findByText(/Invalid order action/)).toBeVisible();
+    expect(screen.getByText(/ORD-OTHER ·/)).toBeVisible();
+  },
+);
+it("previews exact changes for two products before saving across variants", async () => {
+  const user = userEvent.setup();
+  const products = getDB()
+    .products.filter((p) => p.seller.id === getDB().sellers[0].id)
+    .slice(0, 2);
+  renderRoute("/seller/products");
+  for (const p of products)
+    await user.click(await screen.findByLabelText("Select " + p.name));
+  await user.click(
+    screen.getByRole("button", { name: "Edit price and stock (2)" }),
+  );
+  await user.type(screen.getByLabelText("New price per variant"), "10000");
+  await user.type(screen.getByLabelText("New stock per variant"), "0");
+  await user.click(screen.getByRole("button", { name: "Preview" }));
+  const save = await screen.findByRole("button", { name: "Save changes" });
+  expect(products[0].variants[0].price).not.toBe("10000");
+  await user.click(save);
+  await screen.findByText("Update results");
+  for (const product of products)
+    for (const v of product.variants)
+      expect(v).toMatchObject({ stock: 0, price: "10000" });
+});

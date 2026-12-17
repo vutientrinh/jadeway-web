@@ -3,9 +3,11 @@ let accessToken = "";
 const refreshKey = "payment-mock-refresh";
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  retryAfterSeconds?: number;
+  constructor(status: number, message: string, retryAfterSeconds?: number) {
     super(message);
     this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 export type RequestOptions = RequestInit & {
@@ -36,6 +38,7 @@ export async function request<T>(
     throw new ApiError(
       response.status,
       String(problem.detail ?? "Request failed"),
+      problem.retryAfterSeconds ?? Number(response.headers.get("Retry-After")),
     );
   }
   const otp = response.headers.get("X-Mock-OTP");
