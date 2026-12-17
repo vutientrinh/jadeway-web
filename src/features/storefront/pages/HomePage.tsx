@@ -1,3 +1,4 @@
+import { recentProducts } from "../recent";
 import { Link } from "react-router-dom";
 import { Button } from "../../../components/ui/button";
 import { ErrorState } from "../../../components/shared";
@@ -72,6 +73,7 @@ function Hero({ home }: { home: CatalogHome }) {
 /** W-10 Home: categories, hero, deals carousel, recommended (no repeats). */
 export default function HomePage() {
   const home = useCatalogHome();
+  const recent = recentProducts();
   const dealIds = new Set(home.data?.deals.map((p) => p.id));
   const recommended =
     home.data?.recommended.filter((p) => !dealIds.has(p.id)) ?? [];
@@ -106,6 +108,12 @@ export default function HomePage() {
                 </Link>
               </div>
               <DealsCarousel products={home.data.deals} label="Deals" />
+            </section>
+          )}
+          {recent.length > 0 && (
+            <section>
+              <h2 className={type.h3 + " mb-3"}>Recently viewed</h2>
+              <DealsCarousel products={recent} label="Recently viewed" />
             </section>
           )}
           <PopularStores

@@ -6,6 +6,7 @@
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { clearRecent } from "../storefront/recent";
 import { logout, restoreSession, setSession } from "./client";
 import type { Tokens, User } from "./types";
 type State = {
@@ -46,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           try {
             await logout();
           } finally {
+            clearRecent();
             client.clear();
             setUser(null);
           }

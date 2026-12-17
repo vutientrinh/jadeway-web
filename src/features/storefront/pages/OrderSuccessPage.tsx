@@ -17,7 +17,7 @@ export default function OrderSuccessPage() {
   const location = useLocation();
   const fromCheckout = (location.state as { checkout?: CheckoutResult } | null)
     ?.checkout;
-  const orders = useShopperOrders({ size: 100 });
+  const orders = useShopperOrders({ parentOrderId: orderId, size: 100 });
   const fetched = (orders.data?.content ?? []).filter(
     (o) => o.parentOrderId === orderId,
   );

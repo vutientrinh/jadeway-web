@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "../../../components/ui/dialog";
 import {
+  useReturn,
   useCompleteDueOrders,
   useShopperOrder,
   useShopperOrderAction,
@@ -35,6 +36,45 @@ import { errorMessage } from "../hooks";
 import { formatOrderDate, formatOrderDateTime, sumMoney } from "../lib";
 import { type } from "../type";
 
+import { Amount } from "../components/Amount";
+import Big from "big.js";
+function Refund({ id }: { id: string }) {
+  const result = useReturn(id);
+  if (result.isError)
+    return (
+      <ErrorState
+        message="Could not load refund."
+        retry={() => void result.refetch()}
+      />
+    );
+  if (!result.data) return <p role="status">Loading refund...</p>;
+  const r = result.data;
+  if (r.refund?.status !== "SUCCEEDED") return <p>Refund pending</p>;
+  const items = sumMoney(
+    r.items.map((i) => new Big(i.unitPrice).times(i.quantity).toFixed()),
+  );
+  const shipping = new Big(r.refund.amount).minus(items);
+  return (
+    <section className="space-y-3 rounded-lg border border-border p-4">
+      <h2 className="font-semibold">Refund breakdown</h2>
+      <KeyValueList
+        items={[
+          { label: "Items", value: <Amount amount={items} /> },
+          { label: "Shipping", value: <Amount amount={shipping.toFixed()} /> },
+          {
+            label: "Total refunded",
+            value: <Amount amount={r.refund.amount} />,
+          },
+          {
+            label: "Refunded to",
+            value:
+              r.refundTo === "WALLET" ? "Wallet" : "Original payment method",
+          },
+        ]}
+      />
+    </section>
+  );
+}
 const REASONS = [
   "Changed my mind",
   "Ordered by mistake",
@@ -366,6 +406,7 @@ export default function OrderDetailPage() {
               ]}
             />
           </OrderSummary>
+          {o.status === "REFUNDED" && o.returnId && <Refund id={o.returnId} />}
           <section
             aria-labelledby="address-title"
             className="border-t border-border pt-4 text-sm"

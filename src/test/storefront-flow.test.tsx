@@ -1,3 +1,8 @@
+import {
+  rememberProduct,
+  recentProducts,
+  clearRecent,
+} from "../features/storefront/recent";
 import Big from "big.js";
 import {
   configure,
@@ -221,7 +226,11 @@ describe("storefront flow", () => {
         LOAD,
       );
       await user.click(
-        within(sellerBlock).getByRole("radio", { name: /Express/ }),
+        await within(sellerBlock).findByRole(
+          "radio",
+          { name: /Express/ },
+          LOAD,
+        ),
       );
       await user.click(screen.getByRole("button", { name: "Place order" }));
 
@@ -627,7 +636,11 @@ describe("storefront flow", () => {
 
     const user = userEvent.setup();
     mount(`/me/orders/${id}`);
-    const open = await screen.findByRole("button", { name: "Cancel order" }, LOAD);
+    const open = await screen.findByRole(
+      "button",
+      { name: "Cancel order" },
+      LOAD,
+    );
     await user.click(open);
     const dialog = within(await screen.findByRole("dialog"));
     await user.click(dialog.getByRole("radio", { name: "Changed my mind" }));
@@ -638,7 +651,9 @@ describe("storefront flow", () => {
     );
     await user.click(submit);
     expect(submit).toBeDisabled();
-    expect(dialog.getByRole("radio", { name: "Changed my mind" })).toBeChecked();
+    expect(
+      dialog.getByRole("radio", { name: "Changed my mind" }),
+    ).toBeChecked();
     expect(dialog.queryByRole("alert")).toBeNull();
     finishRetry();
     expect(await dialog.findByRole("alert")).toHaveTextContent(
@@ -652,9 +667,9 @@ describe("storefront flow", () => {
     for (const radio of reopened.getAllByRole("radio")) {
       expect(radio).not.toBeChecked();
     }
-    expect(getDB().orders.find((candidate) => candidate.id === id)?.status).toBe(
-      "PAID",
-    );
+    expect(
+      getDB().orders.find((candidate) => candidate.id === id)?.status,
+    ).toBe("PAID");
   });
   it("keeps cart quantities between 1 and stock", async () => {
     const user = userEvent.setup();
@@ -691,6 +706,81 @@ describe("storefront flow", () => {
 });
 
 describe("search URL state", () => {
+  it("accepts cat and keeps seller and layout across URL updates", async () => {
+    const user = userEvent.setup(),
+      [product] = productsFromDifferentSellers(1);
+    const router = mount("/search?cat=" + product.category.slug);
+    await screen.findByRole("list", { name: "Products" });
+    await user.click(
+      await screen.findByRole("radio", { name: product.seller.name }),
+    );
+    await user.click(screen.getByRole("button", { name: "List view" }));
+    expect(router.state.location.search).toContain(
+      "sellerSlug=" + product.seller.slug,
+    );
+    expect(router.state.location.search).toContain(
+      "category=" + product.category.slug,
+    );
+    expect(router.state.location.search).toContain("view=list");
+  });
+  it("filters categories within the current shop", async () => {
+    const [product] = productsFromDifferentSellers(1);
+    const router = mount("/shop/" + product.seller.slug);
+    const select = await screen.findByLabelText(/Shop category/);
+    await userEvent.selectOptions(select, product.category.slug);
+    expect(router.state.location.search).toContain(
+      "category=" + product.category.slug,
+    );
+  });
+  it("shows the refunded return breakdown", async () => {
+    const order = getDB().orders.find((o) => o.status === "REFUNDED")!;
+    mount("/me/orders/" + order.id);
+    expect(await screen.findByText("Refund breakdown")).toBeVisible();
+    expect(screen.getByText("Total refunded")).toBeVisible();
+    expect(screen.getByText("Refunded to")).toBeVisible();
+  });
+  it("deduplicates, caps and clears browsing history", () => {
+    const products = getDB().products.slice(0, 14);
+    products.forEach(rememberProduct);
+    rememberProduct(products[3]);
+    expect(recentProducts()).toHaveLength(12);
+    expect(recentProducts()[0].id).toBe(products[3].id);
+    clearRecent();
+    expect(recentProducts()).toEqual([]);
+  });
+  it("shows recently viewed products after returning home", async () => {
+    const [product] = productsFromDifferentSellers(1);
+    const router = mount("/p/" + product.slug);
+    await screen.findByRole("heading", { name: product.name });
+    await router.navigate("/");
+    expect(
+      await screen.findByRole("heading", { name: "Recently viewed" }),
+    ).toBeVisible();
+  });
+
+  it("requests a parent directly on a fresh success visit", async () => {
+    server.use(
+      http.get("*/api/me/orders", ({ request }) =>
+        HttpResponse.json({
+          content:
+            new URL(request.url).searchParams.get("parentOrderId") === "old"
+              ? [
+                  {
+                    id: "child",
+                    parentOrderId: "old",
+                    orderNumber: "OLD",
+                    seller: { name: "Old shop" },
+                    total: "1000",
+                  },
+                ]
+              : [],
+        }),
+      ),
+    );
+    mount("/orders/success/old");
+    expect(await screen.findByText("Old shop")).toBeVisible();
+  });
+
   it("keeps sort, category, rating and page in the URL and clears them", async () => {
     const user = userEvent.setup();
     const router = mount("/search?q=e");

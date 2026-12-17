@@ -1,7 +1,12 @@
+import { Select } from "../../../components/ui/select";
 import { useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../banking/client";
 import { ErrorState } from "../../../components/shared";
-import { useCatalogProducts, useSellerProfile } from "../../commerce/api";
+import {
+  useCatalogOptions,
+  useCatalogProducts,
+  useSellerProfile,
+} from "../../commerce/api";
 import { Pager } from "../components/Pager";
 import { ProductGrid } from "../components/ProductGrid";
 import { SellerCard } from "../components/SellerCard";
@@ -14,7 +19,15 @@ export default function ShopPage() {
   const [params, setParams] = useSearchParams();
   const page = Math.max(0, Number(params.get("page")) || 0);
   const profile = useSellerProfile(slug);
-  const products = useCatalogProducts({ sellerSlug: slug, page, size: 24 });
+  const category = params.get("category") ?? "";
+  const catalog = useCatalogOptions(slug);
+  const categories = catalog.data ?? [];
+  const products = useCatalogProducts({
+    sellerSlug: slug,
+    category: category || undefined,
+    page,
+    size: 24,
+  });
 
   if (profile.isError)
     return profile.error instanceof ApiError && profile.error.status === 404 ? (
@@ -60,6 +73,31 @@ export default function ShopPage() {
         <h2 id="shop-products-title" className={`mb-3 ${type.h3}`}>
           Products
         </h2>
+        {catalog.isError && (
+          <ErrorState
+            message="Could not load categories."
+            retry={() => void catalog.refetch()}
+          />
+        )}
+        {catalog.isLoading && <p role="status">Loading categories...</p>}
+        {categories.length > 0 && (
+          <label className="mb-4 block max-w-sm">
+            Shop category
+            <Select
+              value={category}
+              onChange={(e) =>
+                setParams(e.target.value ? { category: e.target.value } : {})
+              }
+            >
+              <option value="">All categories</option>
+              {categories.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </label>
+        )}
         {products.isError ? (
           <ErrorState
             message="Could not load products."
@@ -80,7 +118,12 @@ export default function ShopPage() {
             <Pager
               page={products.data.page}
               totalPages={products.data.totalPages}
-              onPage={(n) => setParams(n ? { page: String(n) } : {})}
+              onPage={(n) =>
+                setParams({
+                  ...(category && { category }),
+                  ...(n && { page: String(n) }),
+                })
+              }
             />
           </>
         )}

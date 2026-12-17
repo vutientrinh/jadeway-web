@@ -5,7 +5,7 @@ import { Field } from "../../components/ui/field";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AuthSplitLayout } from "../../components/brand/AuthSplitLayout";
 import { Button } from "../../components/ui/button";
-import { request } from "./client";
+import { ApiError, request } from "./client";
 import { useAuth } from "./AuthContext";
 import type { OtpChallenge as Challenge, Tokens } from "./types";
 import { OtpChallenge, PasswordStrength } from "./OtpChallenge";
@@ -18,6 +18,7 @@ export default function AuthPage({
   staff?: boolean;
   seller?: boolean;
 }) {
+  const [phoneError, setPhoneError] = useState("");
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [otpId, setOtpId] = useState(""),
@@ -70,6 +71,7 @@ export default function AuthPage({
       return;
     }
     setBusy(true);
+    setPhoneError("");
     setError("");
     const form = new FormData(e.currentTarget);
     let responseDemoCode = "";
@@ -181,7 +183,19 @@ export default function AuthPage({
         navigate("/login", { replace: true });
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Request failed.");
+      if (mode === "register" && e instanceof ApiError && e.status === 409)
+        setPhoneError(e.message);
+      else if (
+        mode === "login" &&
+        e instanceof ApiError &&
+        e.status === 423 &&
+        Number.isSafeInteger(e.retryAfterSeconds) &&
+        (e.retryAfterSeconds ?? 0) > 0
+      )
+        setError(
+          "Account locked. Try again in " + e.retryAfterSeconds + " seconds.",
+        );
+      else setError(e instanceof Error ? e.message : "Request failed.");
     } finally {
       setBusy(false);
     }
@@ -233,7 +247,13 @@ export default function AuthPage({
         <form onSubmit={submit} noValidate className="mt-6 space-y-4">
           {mode === "login" && (
             <Field
-              label={staff ? "Staff login" : seller ? "Seller login" : "Phone"}
+              label={
+                staff
+                  ? "Staff login"
+                  : seller
+                    ? "Seller login"
+                    : "Phone or email"
+              }
             >
               <Input
                 required
@@ -247,10 +267,14 @@ export default function AuthPage({
           )}
           {(mode === "register" ||
             (mode === "forgot" && phase === "request")) && (
-            <Field label="Phone">
+            <Field
+              label="Phone"
+              error={phoneError && <span role="alert">{phoneError}</span>}
+            >
               <Input
                 required
                 name="phone"
+                onChange={() => setPhoneError("")}
                 fieldSize="lg"
                 inputMode="tel"
                 autoComplete="tel"

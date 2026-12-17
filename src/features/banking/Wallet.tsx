@@ -1,5 +1,5 @@
 ﻿import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Big from "big.js";
 import {
   ArrowDownLeft,
@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import {
   Link,
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams,
@@ -48,6 +49,10 @@ import { OtpChallenge } from "./OtpChallenge";
 import { useAuth } from "./AuthContext";
 import { useBalanceVisibility } from "./useBalanceVisibility";
 import { topUpHeadroom, topUpLimitMessage } from "./topUpLimit";
+import { flushSync } from "react-dom";
+import "./statement.css";
+import { downloadReceipt, downloadImage } from "./download";
+import { parsePayment, validAmount, paymentLink } from "./paymentLink";
 const getWallet = () => request<Wallet>("/wallets/me");
 /** Monthly outflow limit minus what is already used (whole VND strings, no floats). */
 function monthlyLeft(wallet: Wallet) {
@@ -62,11 +67,13 @@ function AmountInput({
   onChange,
   error,
   disabled,
+  optional = false,
 }: {
   value: string;
   onChange: (v: string) => void;
   error?: string;
   disabled?: boolean;
+  optional?: boolean;
 }) {
   return (
     <Field
@@ -74,7 +81,7 @@ function AmountInput({
       error={error && <span role="alert">{error}</span>}
     >
       <Input
-        required
+        required={!optional}
         disabled={disabled}
         inputMode="numeric"
         fieldSize="lg"
@@ -553,6 +560,11 @@ export function TopUpStatus() {
       <h1 className="text-h2 font-semibold">Top-up status</h1>
       <div className="mt-5">
         <StatusBadge status={t.status} />
+        {t.status === "COMPLETED" && t.balanceAfter && (
+          <p className="mt-3">
+            New balance: <Money amount={t.balanceAfter} />
+          </p>
+        )}
       </div>
       <p className="mt-4 text-h1 font-semibold">
         <Money amount={t.amount} />
@@ -601,7 +613,8 @@ export function Statement() {
     n.delete("page");
     setParams(n);
   }
-  async function csv() {
+  const [printRows, setPrintRows] = useState<Transaction[] | null>(null);
+  async function exportStatement(print = false) {
     if (!query.data) return;
     setExporting(true);
     setExportError("");
@@ -618,6 +631,15 @@ export function Statement() {
         all.push(...result.content);
         total = result.totalPages;
         page++;
+      }
+      if (print) {
+        flushSync(() => setPrintRows(all));
+        try {
+          if (import.meta.env.MODE !== "test") window.print();
+        } finally {
+          setPrintRows(null);
+        }
+        return;
       }
       const rows = [
         ["Date", "Type", "Direction", "Amount VND", "Balance VND", "Reference"],
@@ -652,16 +674,34 @@ export function Statement() {
     }
   }
   return (
-    <div>
+    <div className="statement">
+      {printRows && (
+        <section className="hidden print:block">
+          <h1>Wallet statement</h1>
+          <TransactionRows items={printRows} />
+        </section>
+      )}
       <div className="flex flex-wrap justify-between gap-3">
         <h1 className="text-h2 font-semibold">Statement</h1>
         <Button
-          onClick={() => void csv()}
+          variant="secondary"
+          disabled={exporting || !query.data?.totalElements}
+          onClick={() => void exportStatement(true)}
+        >
+          Save as PDF
+        </Button>
+        <Button
+          onClick={() => void exportStatement()}
           disabled={exporting || !query.data?.totalElements}
         >
           {exporting ? "Exporting…" : "Export CSV"}
         </Button>
       </div>
+      {params.has("contact") && (
+        <Button variant="link" onClick={() => update("contact", "")}>
+          Clear contact filter
+        </Button>
+      )}
       {exportError && (
         <p role="alert" className="mt-3 text-destructive">
           {exportError}
@@ -814,7 +854,50 @@ export function TransactionDetail() {
       <p>
         Balance after: <Money amount={t.balanceAfter} />
       </p>
-      <p>Journal: {t.journalId}</p>
+      <p className="break-all">Journal: {t.journalId}</p>
+      {(t.orderId || t.parentOrderId) && (
+        <Link
+          className="inline-block py-3 text-primary"
+          to={
+            t.orderId
+              ? "/me/orders/" + encodeURIComponent(t.orderId)
+              : "/orders/success/" + encodeURIComponent(t.parentOrderId!)
+          }
+        >
+          View order
+        </Link>
+      )}
+      {!!t.lines?.length && (
+        <div className="overflow-x-auto">
+          <table className="mt-5 w-full text-right text-sm">
+            <caption className="mb-2 text-left font-semibold">
+              Ledger entries
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col" className="text-left">
+                  Account
+                </th>
+                <th scope="col">Debit</th>
+                <th scope="col">Credit</th>
+              </tr>
+            </thead>
+            <tbody>
+              {t.lines.map((line, i) => (
+                <tr className="border-t border-border" key={i}>
+                  <td className="py-3 text-left">{line.accountName}</td>
+                  <td>
+                    <Money amount={line.debit} />
+                  </td>
+                  <td>
+                    <Money amount={line.credit} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {t.note && <p>Note: {t.note}</p>}
       <h2 className="mt-6 font-semibold">Timeline</h2>
       <ol className="mt-3 space-y-2">
@@ -842,7 +925,8 @@ export function Receipt() {
   if (query.isError || !query.data)
     return <Failure error={query.error} retry={() => void query.refetch()} />;
   const tx = query.data;
-  const receiptText = `Transfer receipt\nSender: ${user?.fullName ?? user?.phone ?? ""}\nAmount: ${tx.amount} VND\nReference: ${tx.reference}\nRecipient: ${tx.counterparty?.maskedName ?? ""}\nNote: ${tx.note || "No note"}\nFee: 0 VND\nTime: ${new Date(tx.createdAt).toLocaleString()}`;
+  const sender = user?.phone ? "******" + user.phone.slice(-4) : "Masked";
+  const receiptText = `Transfer receipt\nSender: ${sender}\nAmount: ${tx.amount} VND\nReference: ${tx.reference}\nRecipient: ${tx.counterparty?.maskedName ?? ""}\nNote: ${tx.note || "No note"}\nFee: 0 VND\nTime: ${new Date(tx.createdAt).toLocaleString()}`;
   const share = async () => {
     try {
       if (navigator.share)
@@ -877,7 +961,7 @@ export function Receipt() {
         </div>
         <div>
           <dt className="text-muted-foreground">Sender</dt>
-          <dd>{user?.fullName ?? user?.phone}</dd>
+          <dd>{sender}</dd>
         </div>
         <div>
           <dt className="text-muted-foreground">Note</dt>
@@ -910,6 +994,18 @@ export function Receipt() {
           Copy receipt
         </Button>
         <Button
+          variant="secondary"
+          onClick={() => {
+            try {
+              downloadReceipt(receiptText);
+            } catch {
+              setMessage("Could not download receipt.");
+            }
+          }}
+        >
+          Download image
+        </Button>
+        <Button
           className="border border-border bg-background text-foreground"
           onClick={() => void share()}
         >
@@ -925,6 +1021,7 @@ export function Receipt() {
   );
 }
 export function MyQr() {
+  const [message, setMessage] = useState("");
   const [amount, setAmount] = useState(""),
     [note, setNote] = useState("");
   const q = useQuery({
@@ -933,7 +1030,7 @@ export function MyQr() {
       request<{ payload: string; maskedName: string }>("/wallets/me/qr"),
   });
   const payload = q.data
-    ? `${q.data.payload}${amount ? `|amount=${amount}` : ""}${note.trim() ? `|note=${note.trim()}` : ""}`
+    ? `${q.data.payload}${amount ? `|amount=${amount}` : ""}${note.trim() ? `|note=${encodeURIComponent(note.trim().replace(/\p{Cs}/gu, ""))}` : ""}`
     : "";
   return (
     <WithAside
@@ -965,35 +1062,95 @@ export function MyQr() {
           <div className="mt-5 max-w-md space-y-4">
             <AmountInput
               value={amount}
-              onChange={(value) => setAmount(value)}
+              optional
+              onChange={(value) => {
+                setMessage("");
+                setAmount(value);
+              }}
             />
             <Field label="Note (optional)">
               <Input
                 value={note}
-                onChange={(event) => setNote(event.target.value)}
+                onChange={(event) => {
+                  setMessage("");
+                  setNote(event.target.value);
+                }}
                 maxLength={120}
               />
             </Field>
           </div>
-          <QrCode payload={payload} label="My wallet payment QR code" />
-          {amount && (
-            <p className="mt-3">
-              Amount: <Money amount={amount} />
+          {parsePayment(payload) ? (
+            <>
+              <QrCode payload={payload} label="My wallet payment QR code" />
+              {amount && (
+                <p className="mt-3">
+                  Amount: <Money amount={amount} />
+                </p>
+              )}
+              <p className="mt-3 break-all text-sm">QR payload: {payload}</p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <Button
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(paymentLink(payload));
+                      setMessage("Payment link copied.");
+                    } catch {
+                      setMessage("Could not copy payment link.");
+                    }
+                  }}
+                >
+                  Copy payment link
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={async () => {
+                    try {
+                      const { default: qr } = await import("qrcode");
+                      downloadImage(
+                        await qr.toDataURL(payload, { width: 768 }),
+                        "wallet-qr.png",
+                      );
+                    } catch {
+                      setMessage("Could not download QR.");
+                    }
+                  }}
+                >
+                  Download QR
+                </Button>
+              </div>
+              <p role="status">{message}</p>
+            </>
+          ) : (
+            <p role="alert">
+              Use a positive whole VND amount and a plain text note.
             </p>
           )}
-          <p className="mt-3 break-all text-sm">QR payload: {payload}</p>
         </>
       )}
     </WithAside>
   );
 }
 export function Send() {
+  const { search, hash } = useLocation();
+  return (
+    <SendForm
+      key={search + hash}
+      initial={
+        search ? window.location.origin + "/wallet/send" + search + hash : ""
+      }
+    />
+  );
+}
+function SendForm({ initial }: { initial: string }) {
+  const preset = parsePayment(initial);
+  const [target, setTarget] = useState(preset?.recipient ?? "");
   const [step, setStep] = useState(1),
-    [search, setSearch] = useState(""),
-    [recipient, setRecipient] = useState<Recipient | null>(null),
-    [amount, setAmount] = useState(""),
-    [note, setNote] = useState(""),
-    [error, setError] = useState(""),
+    [search, setSearch] = useState(initial),
+    [amount, setAmount] = useState(preset?.amount ?? ""),
+    [note, setNote] = useState(preset?.note ?? ""),
+    [error, setError] = useState(
+      initial && !preset ? "Invalid payment link." : "",
+    ),
     [pending, setPending] = useState<Transfer | null>(null),
     [otp, setOtp] = useState<{
       otpId: string;
@@ -1010,20 +1167,53 @@ export function Send() {
       queryKey: ["wallet", "contacts"],
       queryFn: () => request<Recipient[]>("/wallets/me/contacts"),
     });
-  const lookup = useMutation({
-    meta: { suppressSuccessToast: true },
-    mutationFn: () =>
+  const lookup = useQuery({
+    queryKey: ["wallet", "recipient", target],
+    enabled: !!target,
+    retry: false,
+    queryFn: () =>
       request<Recipient>(
-        `/wallets/recipients/lookup?q=${encodeURIComponent(search)}`,
+        "/wallets/recipients/lookup?q=" + encodeURIComponent(target),
       ),
-    onSuccess: (r) => {
-      key.current = crypto.randomUUID();
-      setRecipient(r);
-      setError("");
-    },
-    onError: (e) => setError(e.message),
   });
+  const recipient = target ? lookup.data : null;
+  const fixedAmount = parsePayment(search)?.amount;
+  function find() {
+    const payment = parsePayment(search);
+    if (!payment && !/^0\d{9}$/.test(search)) {
+      setError("Enter a phone number, wallet QR or payment link.");
+      return;
+    }
+    setError("");
+    key.current = crypto.randomUUID();
+    setTarget(payment?.recipient ?? search);
+    setAmount(payment?.amount ?? "");
+    setNote(payment?.note ?? "");
+  }
+  function validTransfer() {
+    if (
+      !recipient ||
+      !wallet.data ||
+      !validAmount(amount) ||
+      (fixedAmount && amount !== fixedAmount)
+    ) {
+      setError("Enter a positive whole VND amount.");
+      return false;
+    }
+    const w = wallet.data;
+    if (
+      [w.availableBalance, w.limits.perTransaction, monthlyLeft(w)].some(
+        (limit) => new Big(amount).gt(limit),
+      )
+    ) {
+      setError("Amount exceeds your balance or transfer limit.");
+      return false;
+    }
+    setError("");
+    return true;
+  }
   async function send() {
+    if (!validTransfer()) return;
     setError("");
     try {
       const t = await request<Transfer>("/wallets/me/transfers", {
@@ -1091,6 +1281,9 @@ export function Send() {
       }
     >
       <h1 className="text-h2 font-semibold">Send money</h1>
+      {wallet.isError && (
+        <Failure error={wallet.error} retry={() => void wallet.refetch()} />
+      )}
       <ol
         aria-label="Transfer progress"
         className="my-5 grid grid-cols-3 gap-2"
@@ -1107,12 +1300,26 @@ export function Send() {
       </ol>
       {step === 1 ? (
         <>
-          <Field label="Recipient phone">
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Field
+            label="Recipient phone"
+            hint="Or paste wallet QR text or a payment link."
+          >
+            <Input
+              value={search}
+              onChange={(e) => {
+                setTarget("");
+                setError("");
+                setSearch(e.target.value);
+              }}
+            />
           </Field>
-          <Button className="mt-3" onClick={() => lookup.mutate()}>
+          <Button className="mt-3" onClick={find}>
             Find recipient
           </Button>
+          {lookup.isLoading && <p role="status">Finding recipient...</p>}
+          {lookup.isError && (
+            <Failure error={lookup.error} retry={() => void lookup.refetch()} />
+          )}
           <section className="mt-6">
             <h2 className="font-semibold">Recent contacts</h2>
             {contacts.isLoading ? (
@@ -1133,7 +1340,15 @@ export function Send() {
                       className="h-auto min-h-12 gap-3 rounded-full py-1.5 pl-1.5 pr-4 text-left font-normal"
                       onClick={() => {
                         key.current = crypto.randomUUID();
-                        setRecipient(c);
+                        client.setQueryData(
+                          ["wallet", "recipient", c.userId],
+                          c,
+                        );
+                        setTarget(c.userId);
+                        setAmount("");
+                        setNote("");
+                        setSearch("");
+                        setError("");
                         setStep(2);
                       }}
                     >
@@ -1150,6 +1365,15 @@ export function Send() {
                         </span>
                       </span>
                     </Button>
+                    <Link
+                      className="block py-3 text-center text-sm text-primary"
+                      to={
+                        "/wallet/statement?contact=" +
+                        encodeURIComponent(c.userId)
+                      }
+                    >
+                      History with {c.maskedName}
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -1179,28 +1403,35 @@ export function Send() {
           </p>
           <AmountInput
             value={amount}
+            disabled={!!fixedAmount}
             onChange={(v) => {
               setAmount(v);
               key.current = crypto.randomUUID();
             }}
           />
-          <div
-            className="mt-3 flex flex-wrap gap-2"
-            aria-label="Amount presets"
-          >
-            {["50000", "100000", "200000", "500000"].map((value) => (
-              <Button
-                key={value}
-                variant="secondary"
-                onClick={() => {
-                  setAmount(value);
-                  key.current = crypto.randomUUID();
-                }}
-              >
-                <Money amount={value} />
-              </Button>
-            ))}
-          </div>
+          {fixedAmount ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Amount set by the recipient.
+            </p>
+          ) : (
+            <div
+              className="mt-3 flex flex-wrap gap-2"
+              aria-label="Amount presets"
+            >
+              {["50000", "100000", "200000", "500000"].map((value) => (
+                <Button
+                  key={value}
+                  variant="secondary"
+                  onClick={() => {
+                    setAmount(value);
+                    key.current = crypto.randomUUID();
+                  }}
+                >
+                  <Money amount={value} />
+                </Button>
+              ))}
+            </div>
+          )}
           <p className="mt-2 text-sm">
             Available:{" "}
             {wallet.data && <Money amount={wallet.data.availableBalance} />} ·
@@ -1222,7 +1453,13 @@ export function Send() {
               }}
             />
           </Field>
-          <Button className="mt-4" onClick={() => setStep(3)}>
+          <Button
+            className="mt-4"
+            disabled={!wallet.data || !recipient}
+            onClick={() => {
+              if (validTransfer()) setStep(3);
+            }}
+          >
             Review transfer
           </Button>
         </>
@@ -1280,7 +1517,9 @@ export function Send() {
               </Button>
             </>
           ) : (
-            <Button onClick={() => void send()}>Send money</Button>
+            <Button disabled={!recipient} onClick={() => void send()}>
+              Send money
+            </Button>
           )}
         </>
       )}

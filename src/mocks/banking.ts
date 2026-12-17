@@ -334,7 +334,7 @@ export function chargeWalletToEscrow(
     refs.orderNumber ?? reference,
     `Marketplace order ${refs.orderNumber ?? refs.parentOrderId}`,
     journal.id,
-  );
+  ).parentOrderId = refs.parentOrderId;
   save();
   return { ok: true };
 }
@@ -376,7 +376,7 @@ export function refundEscrowToWallet(
     reference,
     `Refund for order ${refs.sellerOrderId}`,
     journal.id,
-  );
+  ).orderId = refs.sellerOrderId;
   save();
   return { ok: true, journalRef: reference };
 }
@@ -870,6 +870,7 @@ function applyBankEvents(db: BankDB) {
       "",
       journal.id,
     );
+    top.balanceAfter = balance(db, owner.id).toFixed();
     top.status = "COMPLETED";
     const bankTransfer = db.bankTransfers.find(
       (item) => item.id === callback.bankRef,
@@ -1415,7 +1416,16 @@ export const bankingHandlers = [
     if (!u) return problem(401, "Invalid credentials.");
     const failure = db.loginFailures[u.id] ?? { count: 0, lockedUntil: 0 };
     if (failure.lockedUntil > Date.now())
-      return problem(423, "Account locked. Try again in 15 minutes.");
+      return HttpResponse.json(
+        {
+          status: 423,
+          detail: "Account locked.",
+          retryAfterSeconds: Math.ceil(
+            (failure.lockedUntil - Date.now()) / 1000,
+          ),
+        },
+        { status: 423 },
+      );
     if (u.password !== b.password || u.status !== "ACTIVE") {
       failure.count++;
       if (failure.count >= 5) {
@@ -1631,11 +1641,13 @@ export const bankingHandlers = [
           { status: "PENDING", createdAt: topup.createdAt ?? topup.expiresAt },
         ],
       }));
-    const allItems = [...(db.transactions[u.id] ?? []), ...pendingTopUps].sort(
-      (left, right) => right.createdAt.localeCompare(left.createdAt),
-    );
+    const allItems: Transaction[] = [
+      ...(db.transactions[u.id] ?? []),
+      ...pendingTopUps,
+    ].sort((left, right) => right.createdAt.localeCompare(left.createdAt));
     const items = allItems.filter(
       (t) =>
+        (!q.get("contact") || t.counterparty?.userId === q.get("contact")) &&
         (!q.get("type") || t.type === q.get("type")) &&
         (!q.get("direction") || t.direction === q.get("direction")) &&
         (!q.get("from") || t.createdAt.slice(0, 10) >= q.get("from")!) &&
@@ -1663,7 +1675,20 @@ export const bankingHandlers = [
     const u = shopper(request);
     if (!u) return problem(401, "Sign in required.");
     const t = (get().transactions[u.id] ?? []).find((x) => x.id === params.id);
-    return t ? HttpResponse.json(t) : problem(404, "Transaction not found.");
+    if (!t) return problem(404, "Transaction not found.");
+    const journal = get().journals.find((j) => j.id === t.journalId);
+    const lines = journal?.lines.map(({ account, debit, credit }) => ({
+      debit,
+      credit,
+      accountName:
+        account === "2010:" + u.id
+          ? "My wallet"
+          : account.startsWith("2010:")
+            ? "Other wallet"
+            : (chart.find((a) => a.code === account)?.name ??
+              "Clearing account"),
+    }));
+    return HttpResponse.json({ ...t, lines });
   }),
   http.post(`${API}/wallets/me/top-ups`, async ({ request }) => {
     const db = get(),
@@ -1722,7 +1747,10 @@ export const bankingHandlers = [
     if (!u) return problem(401, "Sign in required.");
     const q = new URL(request.url).searchParams.get("q")?.trim() ?? "",
       other = get().users.find(
-        (x) => x.phone === q && x.roles.includes("SHOPPER") && x.kycTier >= 1,
+        (x) =>
+          (x.phone === q || x.id === q) &&
+          x.roles.includes("SHOPPER") &&
+          x.kycTier >= 1,
       );
     return other
       ? HttpResponse.json(mask(other))

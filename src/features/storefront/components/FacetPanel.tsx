@@ -110,6 +110,7 @@ function RadioRow({
 
 export function FacetPanel({
   categories,
+  sellers = [],
   value,
   onChange,
   onClear,
@@ -117,6 +118,7 @@ export function FacetPanel({
 }: {
   idPrefix?: string;
   categories: Category[];
+  sellers?: { slug: string; name: string }[];
   value: Facets;
   onChange: (next: Facets) => void;
   onClear: () => void;
@@ -143,6 +145,23 @@ export function FacetPanel({
           </Button>
         )}
       </div>
+      {!!sellers.length && (
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">Seller</legend>
+          {[{ slug: "", name: "All sellers" }, ...sellers].map((s) => (
+            <RadioRow
+              key={s.slug}
+              name={idPrefix + "-seller"}
+              value={s.slug}
+              label={s.name}
+              checked={(value.sellerSlug ?? "") === s.slug}
+              onSelect={(v) =>
+                onChange({ ...value, sellerSlug: v || undefined })
+              }
+            />
+          ))}
+        </fieldset>
+      )}
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Category</legend>
         <RadioRow

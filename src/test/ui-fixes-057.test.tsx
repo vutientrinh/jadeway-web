@@ -40,7 +40,9 @@ const as = (roles: string[]) => {
   authState.user = { id: "u1", fullName: "Lan Pham", phone: "0900", roles };
 };
 function openApp(path: string) {
-  requestMock.mockImplementation(() => Promise.resolve([]));
+  requestMock.mockImplementation((path) =>
+    Promise.resolve(path === "/cart" ? { groups: [] } : []),
+  );
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>
@@ -149,7 +151,7 @@ describe("W5 login with browser autofill", () => {
         HTMLInputElement.prototype,
         "value",
       )!.set!.call(el, value);
-    set(screen.getByLabelText("Phone"), "0900000001");
+    set(screen.getByLabelText("Phone or email"), "0900000001");
     set(screen.getByLabelText("Password"), "demo123");
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(requestMock).toHaveBeenCalled());
