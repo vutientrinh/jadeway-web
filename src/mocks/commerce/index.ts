@@ -1,3 +1,4 @@
+import { financeHandlers, ledger, release } from "./finance";
 import Big from "big.js";
 import { http, HttpResponse } from "msw";
 import type {
@@ -387,6 +388,17 @@ const sellerId = (request: Request) =>
       owner(request).id as (typeof SELLER_USER_IDS)[number],
     )
   ]?.id;
+function sellerOrderView(stored: StoredOrder) {
+  const { ownerId: _owner, ...order } = stored;
+  void _owner;
+  return {
+    ...order,
+    shippingAddress: {
+      ...order.shippingAddress,
+      phone: order.buyer.maskedPhone,
+    },
+  };
+}
 const belongs = (
   request: Request,
   order: SellerOrderDetail & { ownerId: string },
@@ -1078,12 +1090,14 @@ export const commerceHandlers = [
     if (filter && !Object.hasOwn(shopperTabs, filter))
       return bad(400, "Invalid order status filter");
     const tab = filter as ShopperOrderTab | null;
+    const parent = u.searchParams.get("parentOrderId");
     return HttpResponse.json(
       page(
         getDB()
           .orders.filter(
             (o) =>
               belongs(request, o) &&
+              (parent === null || o.parentOrderId === parent) &&
               (!tab || shopperTabs[tab]?.includes(o.status)),
           )
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -1362,6 +1376,7 @@ export const commerceHandlers = [
         Date.now() >= delivered + RETURN_WINDOW_DAYS * 86400000;
       if (!force && !due) continue;
       transition(order, "COMPLETED", "Return window ended");
+      release(order);
       completed.push(order.id);
     }
     if (completed.length) saveDB();
@@ -1395,6 +1410,7 @@ export const commerceHandlers = [
     expire();
     const db = getDB();
     const orders = db.orders.filter((o) => o.seller.id === sellerId(request));
+    const { finance } = ledger(sellerId(request)!);
     const count = (status: SellerOrderStatus) =>
       orders.filter((o) => o.status === status).length;
     const eligible = orders.filter(
@@ -1419,11 +1435,8 @@ export const commerceHandlers = [
           (o) => Date.parse(o.createdAt) >= Date.now() - 30 * 86400000,
         ),
       ),
-      pendingEscrow: eligible
-        .filter((o) => o.money.escrowStatus === "PENDING")
-        .reduce((v, o) => v.plus(o.money.net), new Big(0))
-        .toFixed(0),
-      walletBalance: "0",
+      pendingEscrow: finance.pendingEscrow,
+      walletBalance: finance.available,
       lowStockCount: db.products
         .filter((p) => p.seller.id === sellerId(request))
         .flatMap((p) => p.variants)
@@ -1656,11 +1669,13 @@ export const commerceHandlers = [
     const tab = u.searchParams.get("status") as SellerOrderTab | null;
     return HttpResponse.json(
       page(
-        getDB().orders.filter(
-          (o) =>
-            o.seller.id === sellerId(request) &&
-            (!tab || sellerTabs[tab]?.includes(o.status)),
-        ),
+        getDB()
+          .orders.filter(
+            (o) =>
+              o.seller.id === sellerId(request) &&
+              (!tab || sellerTabs[tab]?.includes(o.status)),
+          )
+          .map(sellerOrderView),
         u,
       ),
     );
@@ -1670,7 +1685,9 @@ export const commerceHandlers = [
     const order = getDB().orders.find(
       (o) => o.id === params.id && o.seller.id === sellerId(request),
     );
-    return order ? HttpResponse.json(order) : bad(404, "Order not found");
+    return order
+      ? HttpResponse.json(sellerOrderView(order))
+      : bad(404, "Order not found");
   }),
   http.post(path("/seller/orders/:id/:action"), async ({ params, request }) => {
     expire();
@@ -1700,7 +1717,7 @@ export const commerceHandlers = [
       if (error) return error;
     } else return bad(409, "Invalid order action");
     saveDB();
-    return HttpResponse.json(order);
+    return HttpResponse.json(sellerOrderView(order));
   }),
   http.get(path("/seller/settings"), ({ request }) =>
     HttpResponse.json(getDB().settings[sellerId(request)!]),
@@ -1731,5 +1748,6 @@ export const commerceHandlers = [
     saveDB();
     return HttpResponse.json(getDB().settings[sellerId(request)!]);
   }),
+  ...financeHandlers({ path, sellerId, bad, page }),
   ...returnHandlers,
 ];

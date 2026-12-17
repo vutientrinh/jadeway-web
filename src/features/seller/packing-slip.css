@@ -1,0 +1,24 @@
+@media print {
+  body:has(> .packing-slip) > :not(.packing-slip) {
+    display: none !important;
+  }
+  body:has(> .packing-slip) {
+    overflow: visible !important;
+  }
+  body > .packing-slip {
+    position: static;
+    transform: none;
+    translate: none;
+    animation: none;
+    max-height: none;
+    overflow: visible;
+    width: 100%;
+    border: none;
+    box-shadow: none;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .packing-slip li {
+    break-inside: avoid;
+  }
+}

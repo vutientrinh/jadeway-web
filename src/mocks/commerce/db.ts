@@ -1,3 +1,5 @@
+import type { StoredPayout } from "./finance";
+import type { SettlementDetail } from "../../features/seller/finance/types";
 import Big from "big.js";
 import type {
   Category,
@@ -22,6 +24,8 @@ import { seedReturns, type StoredReturn } from "./returns";
 export const SEED_VERSION = 7;
 
 export interface DB {
+  settlements?: Record<string, SettlementDetail>;
+  payouts?: StoredPayout[];
   seedVersion?: number;
   sellers: SellerRef[];
   categories: Category[];
@@ -443,6 +447,9 @@ export function seed(): DB {
         const sellerCatalog = sellerProducts[sellerIndex];
         const product = sellerCatalog[Math.floor(i / 3) % sellerCatalog.length];
         const variant = product.variants[0];
+        // Seed enough historical sales to exercise both withdrawal paths.
+        const quantity = status === "COMPLETED" ? 20 : 1;
+        const gross = new Big(variant.price).times(quantity).toFixed(0);
         const timeline = timelineFor(status, i, Date.now());
         const createdAt = timeline[0].at;
         const intentId = uid();
@@ -462,7 +469,7 @@ export function seed(): DB {
           orderNumber: parentNumber,
           method: "VIETQR",
           status: paymentStatus,
-          amount: new Big(variant.price).plus(SEED_SHIPPING_FEE).toFixed(0),
+          amount: new Big(gross).plus(SEED_SHIPPING_FEE).toFixed(0),
           expiresAt: new Date(Date.parse(createdAt) + 900000).toISOString(),
           ...(paymentStatus === "FAILED"
             ? { failureReason: "The bank declined the transfer" }
@@ -483,11 +490,11 @@ export function seed(): DB {
               name: product.name,
               imageUrl: product.imageUrl,
               variantLabel: Object.values(variant.options).join(" / "),
-              quantity: 1,
+              quantity,
             },
           ],
-          itemCount: 1,
-          total: new Big(variant.price).plus(SEED_SHIPPING_FEE).toFixed(0),
+          itemCount: quantity,
+          total: new Big(gross).plus(SEED_SHIPPING_FEE).toFixed(0),
           createdAt,
           actions:
             status === "PENDING_PAYMENT"
@@ -504,9 +511,9 @@ export function seed(): DB {
               name: product.name,
               imageUrl: product.imageUrl,
               variantLabel: Object.values(variant.options).join(" / "),
-              quantity: 1,
+              quantity,
               unitPrice: variant.price,
-              lineTotal: variant.price,
+              lineTotal: gross,
             },
           ],
           shippingAddress: {
@@ -583,18 +590,16 @@ export function seed(): DB {
             maskedPhone: `090****00${shopper + 1}`,
           },
           money: {
-            gross: variant.price,
-            commission: new Big(variant.price).times("0.05").toFixed(0),
-            vatOnCommission: new Big(
-              new Big(variant.price).times("0.05").toFixed(0),
-            )
+            gross,
+            commission: new Big(gross).times("0.05").toFixed(0),
+            vatOnCommission: new Big(new Big(gross).times("0.05").toFixed(0))
               .times("0.1")
               .toFixed(0),
-            net: new Big(variant.price)
+            net: new Big(gross)
               .plus(SEED_SHIPPING_FEE)
-              .minus(new Big(variant.price).times("0.05").toFixed(0))
+              .minus(new Big(gross).times("0.05").toFixed(0))
               .minus(
-                new Big(new Big(variant.price).times("0.05").toFixed(0))
+                new Big(new Big(gross).times("0.05").toFixed(0))
                   .times("0.1")
                   .toFixed(0),
               )
@@ -618,7 +623,7 @@ export function seed(): DB {
         {
           status: i === 3 ? "DRAFT" : "APPROVED",
           currentStep: "shop",
-          steps: {},
+          steps: i === 3 ? {} : { bank: demoBank(seller, i) },
         },
       ]),
     ),
@@ -645,6 +650,19 @@ export function seed(): DB {
 const key = "payment-commerce-db-v4";
 const legacyKey = "payment-commerce-db-v3";
 let memory: DB | undefined;
+// The simulator and seller portal can be open in separate tabs.
+if (typeof window !== "undefined")
+  window.addEventListener?.("storage", (event) => {
+    if (event.key === key) reloadCommerceDB();
+  });
+
+function demoBank(seller: SellerRef, index: number) {
+  return {
+    bankName: "Jadeway Bank",
+    accountHolder: seller.name,
+    accountNumber: "000000100" + index,
+  };
+}
 function migrateStoredData(db: DB): boolean {
   let changed = false;
   if (db.categories.some((category) => / essentials$/i.test(category.name))) {
@@ -685,6 +703,17 @@ function migrateStoredData(db: DB): boolean {
     seedReturns(db);
     changed = true;
   }
+  db.sellers.slice(0, 3).forEach((seller, i) => {
+    const application = db.onboarding[seller.id];
+    if (
+      application?.status === "APPROVED" &&
+      !application.steps.bank &&
+      !Object.keys(application.steps).length
+    ) {
+      application.steps.bank = demoBank(seller, i);
+      changed = true;
+    }
+  });
   for (const order of db.orders) {
     const net = new Big(order.money.gross)
       .plus(order.shippingFee)

@@ -1,3 +1,5 @@
+import { BulkProducts } from "./BulkProducts";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Copy, ExternalLink, Eye, EyeOff } from "lucide-react";
 import { createContext, useContext, useState } from "react";
@@ -98,7 +100,29 @@ function ProductActions({ product }: { product: SellerProduct }) {
   );
 }
 
+function ProductSelect({ product }: { product: SellerProduct }) {
+  const [params, set] = useSearchParams();
+  return (
+    <Checkbox
+      aria-label={"Select " + product.name}
+      checked={params.getAll("selected").includes(product.id)}
+      onChange={(e) => {
+        const next = new URLSearchParams(params);
+        if (e.target.checked) next.append("selected", product.id);
+        else next.delete("selected", product.id);
+        set(next, { replace: true });
+      }}
+    />
+  );
+}
 const columns: ColumnDef<SellerProduct>[] = [
+  {
+    id: "Select",
+    header: "Select",
+    enableSorting: false,
+    enableHiding: false,
+    cell: ({ row }) => <ProductSelect product={row.original} />,
+  },
   {
     id: "Product",
     header: "Product",
@@ -173,7 +197,8 @@ const columns: ColumnDef<SellerProduct>[] = [
 ];
 
 export function Products() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const [editing, setEditing] = useState<string[]>();
   const status = params.get("status") ?? "";
   const search = params.get("q") ?? "";
   const q = useSellerProducts({
@@ -181,6 +206,10 @@ export function Products() {
     status: status || undefined,
     page: params.get("page") ?? undefined,
   });
+  const selected =
+    q.data?.content
+      .filter((p) => params.getAll("selected").includes(p.id))
+      .map((p) => p.id) ?? [];
   const everything = useSellerProducts({ size: COUNT_PAGE_SIZE });
   const counted = countsIfComplete(everything.data);
   const action = useSellerProductAction();
@@ -191,6 +220,7 @@ export function Products() {
     if (key) next.set("status", key);
     else next.delete("status");
     next.delete("page");
+    next.delete("selected");
     return {
       key,
       label,
@@ -216,7 +246,28 @@ export function Products() {
           activeKey={status}
           tabs={tabs}
         />
-        <SearchField label="Search products" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SearchField label="Search products" />
+          <Button
+            variant="secondary"
+            disabled={!selected.length}
+            onClick={() => setEditing(selected)}
+          >
+            Edit price and stock ({selected.length})
+          </Button>
+        </div>
+        {editing && (
+          <BulkProducts
+            ids={editing}
+            close={(saved) => {
+              setEditing(undefined);
+              const next = new URLSearchParams(params);
+              saved.forEach((id) => next.delete("selected", id));
+              setParams(next, { replace: true });
+            }}
+          />
+        )}
+
         {q.isError ? (
           <ErrorState retry={() => void q.refetch()} />
         ) : !q.data ? (

@@ -16,6 +16,7 @@ import { useAuth } from "../banking/AuthContext";
 import { useSellerDashboard, useSellerSettings } from "../commerce/api";
 import { useLowStockCount } from "./seller-utils";
 import {
+  Wallet,
   Box,
   ClipboardList,
   Bell,
@@ -31,6 +32,7 @@ const links = [
   { to: "/seller/inventory", label: "Inventory", Icon: Box },
   { to: "/seller/orders", label: "Orders", Icon: ClipboardList },
   { to: "/seller/returns", label: "Returns", Icon: RotateCcw },
+  { to: "/seller/finance", label: "Finance", Icon: Wallet },
   { to: "/seller/settings", label: "Settings", Icon: Settings },
 ];
 /** Pages without a sidebar link that still get their own tab title (longest prefix wins). */
@@ -49,7 +51,9 @@ export function SellerShell() {
   const lowStock = useLowStockCount() ?? 0;
   const pageWidth = /^\/seller\/products\/(new|[^/]+)$/.test(pathname)
     ? "full"
-    : pathname === "/seller/settings" || pathname === "/seller/onboarding"
+    : pathname.startsWith("/seller/finance/settlements/") ||
+        pathname === "/seller/settings" ||
+        pathname === "/seller/onboarding"
       ? "narrow"
       : /^\/seller\/(orders|returns)\/[^/]+$/.test(pathname)
         ? "content"
